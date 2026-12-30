@@ -1,0 +1,447 @@
+"""Tablite — Tableau-tandingan, dibangun di Streamlit.
+
+Fitur ala Tableau:
+- Dashboard KPI + filter global + cross-filtering (klik chart -> chart lain ikut filter)
+- Chart Builder ala 'Show Me' + shelves (Columns/Rows/Color/Marks)
+- Data Explorer (tabel interaktif + export CSV/Excel)
+- Calculated Fields (pandas eval dengan whitelist karakter)
+- Write Data via Supabase REST (host + bearer token dari UI, session-only)
+- Data Source (demo / PostgreSQL read-only, cache memori ber-TTL)
+
+Prinsip data: TIDAK ADA data yang disimpan ke disk.
+"""
+from __future__ import annotations
+
+import io
+import re
+
+import pandas as pd
+import streamlit as st
+
+from core import data as core_data
+from core import supabase_io
+from core import viz
+
+st.set_page_config(page_title="Tablite", page_icon="📊", layout="wide")
+
+
+# ------------------------------------------------------------------ helpers
+def ensure_state():
+    ss = st.session_state
+    if "df" not in ss:
+        ss.df = core_data.make_demo_data()
+        ss.source_label = "📦 Demo data (Superstore-like, 2.000 baris)"
+    ss.setdefault("calc_fields", [])
+    ss.setdefault("sb_host", "")
+    ss.setdefault("sb_table", "")
+
+
+def get_df() -> pd.DataFrame:
+    return st.session_state.df
+
+
+def set_df(df: pd.DataFrame, label: str):
+    st.session_state.df = df
+    st.session_state.source_label = label
+    st.session_state.calc_fields = []  # reset calculated fields saat ganti sumber
+    st.session_state.pop("xf", None)   # reset cross-filter saat ganti sumber
+
+
+def export_bytes(df: pd.DataFrame, fmt: str) -> bytes:
+    if fmt.startswith("Excel"):
+        buf = io.BytesIO()
+        with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+            df.to_excel(writer, index=False)
+        return buf.getvalue()
+    return df.to_csv(index=False).encode("utf-8")
+
+
+def _coerce(v: str):
+    for cast in (int, float):
+        try:
+            return cast(v)
+        except ValueError:
+            pass
+    if v.lower() in ("true", "false"):
+        return v.lower() == "true"
+    if v.lower() in ("null", "none", ""):
+        return None
+    return v
+
+
+SAFE_EXPR = re.compile(r"^[A-Za-z0-9_ ()+\-*/.%]+$")
+
+
+def _points_of(sel):
+    """Ambil daftar titik terpilih dari hasil st.plotly_chart(on_select=...)."""
+    if not sel:
+        return []
+    s = sel.get("selection", sel) if isinstance(sel, dict) else getattr(sel, "selection", None)
+    if isinstance(s, dict):
+        return s.get("points") or []
+    return getattr(s, "points", None) or []
+
+
+def _point_val(points):
+    """Nilai kategori dari titik pertama (customdata[0] — mapping shelf Tableau)."""
+    for p in points:
+        if not isinstance(p, dict):
+            continue
+        cd = p.get("customdata")
+        if isinstance(cd, (list, tuple)) and cd and cd[0] is not None:
+            return cd[0]
+        if p.get("x") is not None:
+            return p["x"]
+    return None
+
+
+# ------------------------------------------------------------------- pages
+def page_dashboard():
+    st.title("🏠 Dashboard")
+    df = get_df()
+
+    # ---- filter global (sidebar) -----------------------------------------
+    with st.sidebar:
+        st.subheader("🎛️ Filter global")
+        date_col = next(
+            (c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])), None
+        )
+        f_dates = None
+        if date_col:
+            dmin, dmax = df[date_col].min().date(), df[date_col].max().date()
+            picked = st.date_input("Rentang tanggal", (dmin, dmax), min_value=dmin, max_value=dmax)
+            f_dates = picked if isinstance(picked, tuple) and len(picked) == 2 else None
+
+        cat_cols = [c for c in df.columns if df[c].dtype == object and df[c].nunique(dropna=True) <= 30]
+        f_cats = {}
+        for c in cat_cols[:4]:
+            sel = st.multiselect(c, sorted(df[c].dropna().unique().tolist()))
+            if sel:
+                f_cats[c] = sel
+
+        st.subheader("📐 Parameter")
+        m_opts = [c for c in ("Sales", "Profit", "Quantity", "Discount") if c in df.columns]
+        if not m_opts:
+            m_opts = df.select_dtypes("number").columns.tolist()[:3]
+        st.selectbox("Measure utama (dipakai chart dashboard)", m_opts, key="param_measure")
+
+    d = df
+    if date_col and f_dates:
+        d = d[(d[date_col].dt.date >= f_dates[0]) & (d[date_col].dt.date <= f_dates[1])]
+    for c, sel in f_cats.items():
+        d = d[d[c].isin(sel)]
+
+    if d.empty:
+        st.warning("Tidak ada baris yang cocok dengan filter.")
+        return
+
+    # ---- cross-filter ala Tableau (klik chart -> chart lain ikut filter) ---
+    xf = st.session_state.get("xf")
+
+    def xf_on(frame: pd.DataFrame, skip_src: str | None = None) -> pd.DataFrame:
+        """Terapkan cross-filter aktif ke frame (chart sumber tetap penuh)."""
+        if xf and xf.get("src") != skip_src:
+            c, v = xf["col"], xf["val"]
+            if c in frame.columns:
+                return frame[frame[c] == v]
+        return frame
+
+    if xf:
+        st.info(
+            f"🎯 Cross-filter aktif: **{xf['col']} = {xf['val']}** — klik kategori lain di chart "
+            "untuk mengganti, atau tombol di bawah untuk menghapus.",
+            icon="🎯",
+        )
+        if st.button("🔄 Reset klik-chart"):
+            st.session_state.xf = None
+            st.rerun()
+
+    dk = xf_on(d)  # data yang ikut SEMUA cross-filter (KPI, line, scatter, tabel)
+
+    nums = dk.select_dtypes("number").columns.tolist()
+    sales_col = "Sales" if "Sales" in dk else (nums[0] if nums else None)
+    profit_col = "Profit" if "Profit" in dk else (nums[1] if len(nums) > 1 else None)
+
+    main_measure = st.session_state.get("param_measure") or sales_col
+    st.caption(f"📏 Parameter aktif: **Measure = {main_measure}** — dipakai chart di bawah (ala parameter Tableau)")
+
+    # ---- KPI cards ---------------------------------------------------------
+    k1, k2, k3, k4 = st.columns(4)
+    if sales_col:
+        k1.metric(f"💰 Total {sales_col}", f"{dk[sales_col].sum():,.0f}")
+    if profit_col:
+        k2.metric(f"📈 Total {profit_col}", f"{dk[profit_col].sum():,.0f}")
+    if sales_col and profit_col:
+        ratio = dk[profit_col].sum() / dk[sales_col].sum() if dk[sales_col].sum() else 0
+        k3.metric("📊 Profit Ratio", f"{ratio:.1%}")
+    k4.metric("🧾 Jumlah baris", f"{len(dk):,}")
+
+    # ---- 4 chart utama -----------------------------------------------------
+    cats = [c for c in d.columns if d[c].dtype == object and d[c].nunique() <= 30]
+    top_cat = "Category" if "Category" in d else (cats[0] if cats else None)
+    reg_cat = "Region" if "Region" in d else (cats[1] if len(cats) > 1 else None)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        if top_cat and sales_col:
+            fig = viz.build_chart(xf_on(d, "bar"), "Bar", x=top_cat, y=main_measure, agg="Sum",
+                                  ref_line=True,
+                                  title=f"{main_measure} by {top_cat} (klik batang untuk cross-filter)")
+            sel = st.plotly_chart(fig, use_container_width=True, on_select="rerun",
+                                  selection_mode="points", key="xf_bar")
+            v = _point_val(_points_of(sel))
+            if v is not None:
+                st.session_state.xf = {"col": top_cat, "val": v, "src": "bar"}
+    with c2:
+        if date_col and main_measure:
+            grain = st.selectbox("Drill-down tanggal (Year → Day)",
+                                 ["Year", "Quarter", "Month", "Week", "Day"], index=2,
+                                 key="dash_grain")
+            fig = viz.build_chart(dk, "Line", x=date_col, y=main_measure, agg="Sum", date_grain=grain,
+                                  title=f"{main_measure} per {grain.lower()}")
+            st.plotly_chart(fig, use_container_width=True)
+
+    c3, c4 = st.columns(2)
+    with c3:
+        if reg_cat and sales_col:
+            fig = viz.build_chart(xf_on(d, "donut"), "Donut", x=reg_cat, y=main_measure, agg="Sum",
+                                  title=f"{main_measure} by {reg_cat} (klik irisan untuk cross-filter)")
+            sel = st.plotly_chart(fig, use_container_width=True, on_select="rerun",
+                                  selection_mode="points", key="xf_donut")
+            v = _point_val(_points_of(sel))
+            if v is not None:
+                st.session_state.xf = {"col": reg_cat, "val": v, "src": "donut"}
+    with c4:
+        if sales_col and profit_col:
+            fig = viz.build_chart(dk, "Scatter", x=sales_col, y=profit_col, title=f"{profit_col} vs {sales_col}")
+            st.plotly_chart(fig, use_container_width=True)
+
+    state_col = next((c for c in d.columns if c.lower() == "state"), None)
+    if state_col and main_measure:
+        fig = viz.build_chart(dk, "Map", x=state_col, y=main_measure, agg="Sum",
+                              title=f"🗺️ {main_measure} by {state_col}")
+        st.plotly_chart(fig, use_container_width=True)
+
+    st.subheader("🗂️ 10 data terakhir")
+    st.dataframe(dk.tail(10), use_container_width=True, hide_index=True)
+
+
+def page_chart_builder():
+    st.title("📊 Chart Builder")
+    st.caption("Ala 'Show Me' + shelf Tableau: pilih tipe marks, lalu mapping Columns (X), Rows (Y), Color, dan agregasi.")
+    df = get_df()
+    cols = list(df.columns)
+    nums = df.select_dtypes("number").columns.tolist()
+
+    c1, c2, c3, c4, c5 = st.columns(5)
+    ctype = c1.selectbox("Marks", ["Bar", "Line", "Area", "Donut", "Treemap", "Heatmap", "Map", "Scatter", "Box", "Histogram"], 0)
+    xcol = c2.selectbox("Columns (X)", ["—"] + cols, index=1 if cols else 0)
+    ycol = c3.selectbox("Rows (Y)", ["— (Count)"] + nums, 0)
+    agg = c4.selectbox("Agregasi", list(viz.AGG_MAP), 0)
+    ccol = c5.selectbox("Color", ["—"] + cols, 0)
+
+    g1, g2, g3 = st.columns(3)
+    grain = g1.selectbox("Date grain (jika X bertipe tanggal)", ["Month", "Year", "Quarter", "Week", "Day"], 0)
+    sort_desc = g2.checkbox("Sort nilai descending", value=True)
+    ref = g3.checkbox("Garis referensi rata-rata", value=False,
+                      help="Ala Tableau reference line: garis putus-putus pada rata-rata")
+
+    x = None if xcol == "—" else xcol
+    y = None if ycol.startswith("—") else ycol
+    color = None if ccol == "—" else ccol
+    title = (f"{(viz.AGG_MAP[agg].title() if y else 'Count')} of {y or ''} by {x or '—'}"
+             + (f", colored by {color}" if color else ""))
+
+    try:
+        fig = viz.build_chart(df, ctype, x=x, y=y, agg=agg, color=color,
+                              date_grain=grain, sort_desc=sort_desc, ref_line=ref, title=title)
+        st.plotly_chart(fig, use_container_width=True)
+
+        e1, _, _ = st.columns([1, 1, 4])
+        if e1.button("🖼️ Export PNG"):
+            try:
+                png = fig.to_image(format="png", width=1280, height=720, scale=2)
+                st.download_button("⬇️ Download chart.png", png, "tablite_chart.png", "image/png")
+            except Exception as e:
+                st.info(f"Export PNG gagal: {e} — coba: pip install kaleido==0.2.1")
+    except Exception as e:
+        st.error(f"Gagal membuat chart: {e}")
+
+    with st.expander("💡 Padanan pandas dari chart ini"):
+        if y:
+            src = f'df.groupby("{x}")["{y}"].{viz.AGG_MAP[agg]}()'
+        else:
+            src = f'df.groupby("{x}").size()'
+        st.code(src, language="python")
+
+
+def page_explorer():
+    st.title("🔍 Data Explorer")
+    df = get_df()
+    with st.sidebar:
+        st.subheader("🔎 Opsi tampilan")
+        chosen = st.multiselect("Kolom ditampilkan", list(df.columns), default=list(df.columns))
+        search = st.text_input("Cari teks (kolom teks)")
+    d = df[chosen] if chosen else df
+    if search:
+        mask = False
+        for c in d.select_dtypes(include=["object"]).columns:
+            mask = mask | d[c].astype(str).str.contains(search, case=False, na=False)
+        d = d[mask] if mask is not False else d
+
+    st.caption(f"{len(d):,} baris × {len(d.columns)} kolom — sumber: {st.session_state.source_label}")
+    st.dataframe(d, use_container_width=True, height=470, hide_index=True)
+
+    b1, b2, _ = st.columns([1, 1, 4])
+    b1.download_button("⬇️ Download CSV", export_bytes(d, "CSV"), "tablite_data.csv", "text/csv")
+    b2.download_button("⬇️ Download Excel", export_bytes(d, "Excel (.xlsx)"), "tablite_data.xlsx")
+
+
+def page_calc():
+    st.title("🧮 Calculated Fields")
+    st.caption("Ala Tableau: buat kolom baru dari formula. Karakter diizinkan: huruf, angka, _ ( ) + - * / . %")
+    df = get_df()
+    st.write("Contoh: " + " · ".join(f"`{e}`" for e in ["Profit / Sales", "Sales * (1 - Discount)", "Sales / Quantity"]))
+
+    c1, c2 = st.columns([1, 2])
+    name = c1.text_input("Nama field", "New Field")
+    expr = c2.text_input("Formula", "Profit / Sales")
+
+    if st.button("➕ Tambahkan calculated field", type="primary"):
+        try:
+            if not name or not SAFE_EXPR.match(expr):
+                raise ValueError("Nama kosong atau formula mengandung karakter yang tidak diizinkan.")
+            d = df.copy()
+            d[name.strip()] = d.eval(expr)
+            st.session_state.calc_fields.append((name.strip(), expr))
+            st.session_state.df = d
+            st.success(f"Field '{name.strip()}' ditambahkan!")
+            st.rerun()
+        except Exception as e:
+            st.error(f"Gagal: {e}")
+
+    if st.session_state.calc_fields:
+        st.subheader("Calculated fields aktif")
+        for i, (n, e) in enumerate(list(st.session_state.calc_fields)):
+            cc1, cc2, cc3 = st.columns([2, 3, 1])
+            cc1.write(f"**{n}**")
+            cc2.code(e, language="python")
+            if cc3.button("🗑️ Hapus", key=f"del{i}"):
+                st.session_state.calc_fields.pop(i)
+                st.session_state.df = get_df().drop(columns=[n], errors="ignore")
+                st.rerun()
+
+
+def page_write():
+    st.title("✍️ Write Data (Supabase)")
+    st.warning("🔐 Host + bearer token hanya disimpan di **memori session** — tidak pernah ditulis ke disk/log. "
+               "Gunakan token dengan hak minimal (insert-only).", icon="⚠️")
+
+    c1, c2, c3 = st.columns(3)
+    host = c1.text_input("Supabase host", value=st.session_state.sb_host, placeholder="abcd.supabase.co")
+    table = c2.text_input("Nama tabel", value=st.session_state.sb_table, placeholder="orders")
+    token = c3.text_input("Bearer token", type="password", placeholder="eyJhbGciOi...")
+
+    if st.button("🔌 Baca struktur tabel"):
+        try:
+            sample = supabase_io.fetch_sample(host, token, table, 5)
+            st.session_state.sb_creds = (host, token, table)  # memori session saja
+            st.session_state.sb_host, st.session_state.sb_table = host, table
+            st.session_state.sb_columns = list(sample[0].keys()) if sample else []
+            if sample:
+                st.success(f"Terkoneksi ✅ — {len(sample)} baris contoh dibaca")
+                st.dataframe(pd.DataFrame(sample), use_container_width=True, hide_index=True)
+            else:
+                st.info("Tabel kosong — gunakan insert via JSON di bawah.")
+        except Exception as e:
+            st.error(f"Gagal: {e}")
+
+    cols = st.session_state.get("sb_columns", [])
+    if cols:
+        st.subheader("➕ Insert 1 baris")
+        form_cols = st.columns(min(3, len(cols)))
+        vals = {}
+        for i, cname in enumerate(cols):
+            v = form_cols[i % len(form_cols)].text_input(cname, key=f"sb_{cname}")
+            if v:
+                vals[cname] = _coerce(v)
+        if st.button("🚀 Insert baris", type="primary"):
+            try:
+                res = supabase_io.insert_rows(*st.session_state.sb_creds, [vals])
+                st.success("Tersimpan ✅")
+                st.json(res)
+            except Exception as e:
+                st.error(f"Gagal: {e}")
+
+    with st.expander("Insert via JSON (batch / tabel kosong)"):
+        raw = st.text_area("JSON array of rows", '[{"nama_kolom": "nilai"}]', height=140)
+        if st.button("Insert JSON"):
+            import json as _json
+            try:
+                rows = _json.loads(raw)
+                res = supabase_io.insert_rows(*st.session_state.sb_creds, rows)
+                st.success(f"Tersimpan {len(res)} baris ✅")
+            except Exception as e:
+                st.error(f"Gagal: {e}")
+
+
+def page_connection():
+    st.title("⚙️ Data Source")
+    st.caption("Prinsip: data hanya dibaca & di-cache di memori (TTL) — tidak ada yang disimpan ke disk.")
+    mode = st.radio("Sumber data", ["Demo", "PostgreSQL (read-only)"], horizontal=True)
+
+    if mode == "Demo":
+        n = st.slider("Jumlah baris demo", 500, 10_000, 2_000, 500)
+        if st.button("🔄 Muat ulang demo data"):
+            set_df(core_data.make_demo_data(n), f"📦 Demo data ({n:,} baris)")
+            st.success("Demo data dimuat!")
+    else:
+        url = st.text_input("SQLAlchemy URL (Postgres/Supabase)", type="password",
+                            placeholder="postgresql+psycopg2://user:pass@host:5432/dbname")
+        if st.button("🔌 Tes koneksi & daftar tabel"):
+            try:
+                tables = core_data.list_tables(url)
+                st.session_state.pg_tables = tables
+                st.session_state.pg_url = url
+                st.success(f"Terhubung ✅ — {len(tables)} tabel ditemukan")
+            except Exception as e:
+                st.error(f"Gagal: {e}")
+                return
+        tables = st.session_state.get("pg_tables", [])
+        if tables:
+            t = st.selectbox("Pilih tabel", tables)
+            limit = st.number_input("Batas baris dimuat", 1_000, 1_000_000, 100_000, step=1_000)
+            if st.button("📥 Muat tabel"):
+                try:
+                    dd = core_data.load_table(st.session_state.pg_url, t, int(limit))
+                    set_df(dd, f"🗄️ PostgreSQL: {t} ({len(dd):,} baris)")
+                    st.success("Tabel dimuat ke memori (cache TTL 5 menit)")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Gagal: {e}")
+
+
+# --------------------------------------------------------------------- main
+def main():
+    ensure_state()
+    with st.sidebar:
+        st.markdown("## 📊 Tablite")
+        st.caption(st.session_state.source_label)
+        st.divider()
+
+    nav = st.navigation([
+        st.Page(page_dashboard, title="Dashboard", icon="🏠"),
+        st.Page(page_chart_builder, title="Chart Builder", icon="📊"),
+        st.Page(page_explorer, title="Data Explorer", icon="🔍"),
+        st.Page(page_calc, title="Calculated Fields", icon="🧮"),
+        st.Page(page_write, title="Write Data", icon="✍️"),
+        st.Page(page_connection, title="Data Source", icon="⚙️"),
+    ])
+    nav.run()
+
+    st.sidebar.divider()
+    st.sidebar.caption("Tablite v0.2 — Tableau-tandingan • data tidak disimpan ke disk")
+
+
+if __name__ == "__main__":
+    main()

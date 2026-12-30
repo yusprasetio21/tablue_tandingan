@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Chrome CDP profile (lokal, berat)
+.chrome-rea-profile/
+
+# Artefak REA lokal yang berat / milik pihak lain
+tableau_analysis/scripts-discover/
+tableau_analysis/trace-tooltip.json
+tableau_analysis/discover.html
+
+# Log instalasi
+*.log
+
+# Streamlit secrets (jangan pernah commit)
+.streamlit/secrets.toml
+
+# OS
+Thumbs.db
+.DS_Store
