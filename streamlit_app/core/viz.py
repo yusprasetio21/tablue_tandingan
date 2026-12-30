@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 
 TAB_BLUE = "#4E79A7"
 PALETTE = [
@@ -122,6 +123,7 @@ def build_chart(
     chart_type: str,
     x: str | None = None,
     y: str | None = None,
+    y2: str | None = None,
     agg: str = "Sum",
     color: str | None = None,
     date_grain: str = "Month",
@@ -232,6 +234,31 @@ def build_chart(
                            f"<extra></extra>"))
         fig.update_layout(geo=dict(bgcolor="rgba(0,0,0,0)", lakecolor="#FFFFFF",
                                    showlakes=True))
+    elif chart_type == "Dual Axis":
+        if not y2 or y2 == y:
+            raise ValueError("Dual Axis butuh measure kedua (y2) yang berbeda dari measure utama")
+        if x is None:
+            x = d.columns[0]
+        d["_x"] = _date_dim(d[x], date_grain)
+        a1 = _aggregate(d, ["_x"], y, agg).sort_values("_x")
+        a2 = _aggregate(d, ["_x"], y2, agg).sort_values("_x")
+        value_label = a1.columns[-1]
+        v2_label = a2.columns[-1]
+        a1 = _add_fmt(a1, value_label)
+        a2 = _add_fmt(a2, v2_label)
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(
+            x=a1["_x"], y=a1[value_label], mode="lines+markers", name=value_label,
+            line=dict(color=TAB_BLUE), customdata=a1[["_fmt"]],
+            hovertemplate=f"<b>%{{x}}</b><br>{value_label}: %{{customdata[0]}}<extra></extra>"))
+        fig.add_trace(go.Scatter(
+            x=a2["_x"], y=a2[v2_label], mode="lines+markers", name=v2_label, yaxis="y2",
+            line=dict(color=PALETTE[1]), customdata=a2[["_fmt"]],
+            hovertemplate=f"<b>%{{x}}</b><br>{v2_label}: %{{customdata[0]}}<extra></extra>"))
+        fig.update_layout(
+            yaxis=dict(title=value_label),
+            yaxis2=dict(overlaying="y", side="right", title=v2_label, showgrid=False),
+            legend=dict(orientation="h", y=-0.15, title=""))
     elif chart_type == "Scatter":
         if x is None or y is None:
             num = d.select_dtypes("number").columns

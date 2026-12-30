@@ -16,8 +16,8 @@ Legenda: ✅ sudah dibuat · 🔜 direncanakan · 🔬 perlu investigasi REA
 - [x] ✅ Map / choropleth (USA-states, agregasi per State — ala map Tableau)
 - [x] ✅ Tooltip ala Tableau (kartu putih + header bold + measure terformat + share % — dari temuan REA Tableau Public)
 - [x] ✅ Reference lines (garis rata-rata putus-putus, ala Tableau reference line)
-- [ ] 🔜 Dual-axis chart
-- [ ] 🔜 KPI table / crosstab penuh
+- [x] ✅ Dual-axis chart (2 measure, sumbu kanan — ala Tableau dual axis)
+- [x] ✅ Crosstab penuh (baris × kolom × measure + total + heat highlight + export CSV)
 
 ## Interaksi & Dashboard
 - [x] ✅ Dashboard multi-chart + KPI cards

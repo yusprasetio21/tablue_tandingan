@@ -2,7 +2,7 @@
 
 > File ini yang dicek untuk tahu "sudah sampai mana". Update tiap kali ada progres.
 
-Terakhir diperbarui: 2026-12-30 10:42 WIB
+Terakhir diperbarui: 2026-12-30 10:56 WIB
 
 ## ✅ Selesai
 
@@ -21,6 +21,7 @@ Terakhir diperbarui: 2026-12-30 10:42 WIB
 | 11 | **Investigasi REA Opsi A — website Tableau Public** | Chrome CDP + REA (passive capture, export 10 file JS, static app graph 232k AST, trace 'tooltip'). Temuan: tooltip = modul first-class (**react-tooltip v5**) + kartu putih CSS (radius 1px, shadow berlapis, font 14px, tanpa panah) → **diterapkan di Tablite** (hovertemplate + hoverlabel) → SMOKE_OK | 10:12 |
 | 12 | **Investigasi REA Ronde-2 — viz sungguhan + Cross-filtering** | Halaman viz publik dibuka via Chrome CDP (Super Sample Superstore, DOM 2.183 node, screenshot terverifikasi). Temuan: script renderer viz Tableau di-generate runtime (19/40 script `unattributed_origin`/`disallowed_origin`) → **batas analisis statis**, diputuskan implementasi berbasis perilaku. Cross-filtering ala Tableau jadi di Dashboard: klik Bar (Category) / irisan Donut (Region) → semua chart lain + KPI + tabel ikut terfilter, tombol Reset. Compile OK + SMOKE_OK 9/9 + boot test HTTP 200 | 10:32 |
 | 13 | **Fitur ronde-3 (roadmap)** | Map/choropleth USA-states (kolom `State` ditambah ke demo data) · Drill-down tanggal Year→Quarter→Month→Week→Day di Dashboard · Parameter ala Tableau (ganti Measure utama → semua chart dashboard ikut) · Reference line rata-rata (putus-putus, di Dashboard & Chart Builder) · Export chart PNG (kaleido v1 + Chrome sistem terdeteksi otomatis). SMOKE_OK **10/10** + boot test HTTP 200 | 10:42 |
+| 14 | **Ronde-4 + push ke GitHub** | Dual-axis chart (2 measure, sumbu kanan) · Crosstab penuh (halaman baru: baris × kolom × measure, total, heat highlight biru, export CSV) · requirements.txt + kaleido. Repo di-init, .gitignore rapi (venv & artefak REA berat di-exclude), push ke https://github.com/yusprasetio21/tablue_tandingan. SMOKE_OK **11/11** + boot test HTTP 200 | 10:56 |
 
 ## 🖥️ Cara menjalankan aplikasi
 

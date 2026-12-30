@@ -16,6 +16,7 @@ params = {
     "Treemap": dict(x="Sub-Category", y="Sales", color="Category"),
     "Heatmap": dict(x="Category", y="Sales", color="Region"),
     "Map": dict(x="State", y="Sales"),
+    "Dual Axis": dict(x="Order Date", y="Sales", y2="Profit", date_grain="Month"),
     "Scatter": dict(x="Sales", y="Profit", color="Region"),
     "Box": dict(x="Category", y="Sales", color="Region"),
     "Histogram": dict(x="Sales"),
@@ -54,6 +55,14 @@ rb = viz.build_chart(df, "Bar", x="Category", y="Sales", ref_line=True)
 assert len(rb.layout.shapes) >= 1, "reference line tidak ada"
 assert rb.layout.shapes[0].type == "line"
 print("Ref line y =", rb.layout.shapes[0].y0)
+
+# Dual axis: 2 trace, sumbu kedua di kanan
+da = viz.build_chart(df, "Dual Axis", x="Order Date", y="Sales", y2="Profit", date_grain="Month")
+assert len(da.data) == 2, "dual axis harus 2 trace"
+assert getattr(da.data[1], "yaxis", "") == "y2", da.data[1].yaxis
+assert da.layout.yaxis2.overlaying == "y" and da.layout.yaxis2.side == "right"
+assert da.layout.hovermode == "x unified"
+print("Dual axis OK:", da.data[0].name, "|", da.data[1].name)
 
 # Drill-down tanggal: Quarter
 q = viz.build_chart(df, "Line", x="Order Date", y="Sales", date_grain="Quarter")

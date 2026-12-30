@@ -234,7 +234,7 @@ def page_chart_builder():
     nums = df.select_dtypes("number").columns.tolist()
 
     c1, c2, c3, c4, c5 = st.columns(5)
-    ctype = c1.selectbox("Marks", ["Bar", "Line", "Area", "Donut", "Treemap", "Heatmap", "Map", "Scatter", "Box", "Histogram"], 0)
+    ctype = c1.selectbox("Marks", ["Bar", "Line", "Area", "Donut", "Treemap", "Heatmap", "Map", "Dual Axis", "Scatter", "Box", "Histogram"], 0)
     xcol = c2.selectbox("Columns (X)", ["—"] + cols, index=1 if cols else 0)
     ycol = c3.selectbox("Rows (Y)", ["— (Count)"] + nums, 0)
     agg = c4.selectbox("Agregasi", list(viz.AGG_MAP), 0)
@@ -246,14 +246,21 @@ def page_chart_builder():
     ref = g3.checkbox("Garis referensi rata-rata", value=False,
                       help="Ala Tableau reference line: garis putus-putus pada rata-rata")
 
+    y2 = None
+    if ctype == "Dual Axis":
+        y2 = st.selectbox("Measure kedua (sumbu kanan)", [c for c in nums if c != y], 0)
+
     x = None if xcol == "—" else xcol
     y = None if ycol.startswith("—") else ycol
     color = None if ccol == "—" else ccol
-    title = (f"{(viz.AGG_MAP[agg].title() if y else 'Count')} of {y or ''} by {x or '—'}"
-             + (f", colored by {color}" if color else ""))
+    if ctype == "Dual Axis" and y and y2:
+        title = f"{y} vs {y2} by {x or '—'}"
+    else:
+        title = (f"{(viz.AGG_MAP[agg].title() if y else 'Count')} of {y or ''} by {x or '—'}"
+                 + (f", colored by {color}" if color else ""))
 
     try:
-        fig = viz.build_chart(df, ctype, x=x, y=y, agg=agg, color=color,
+        fig = viz.build_chart(df, ctype, x=x, y=y, y2=y2, agg=agg, color=color,
                               date_grain=grain, sort_desc=sort_desc, ref_line=ref, title=title)
         st.plotly_chart(fig, use_container_width=True)
 
@@ -273,6 +280,44 @@ def page_chart_builder():
         else:
             src = f'df.groupby("{x}").size()'
         st.code(src, language="python")
+
+
+def page_crosstab():
+    st.title("📋 Crosstab")
+    st.caption("Ala crosstab Tableau: baris × kolom × measure, dengan total & heat highlight.")
+    df = get_df()
+    nums = df.select_dtypes("number").columns.tolist()
+    cats = [c for c in df.columns if df[c].dtype == object and df[c].nunique(dropna=True) <= 40]
+    if not nums or not cats:
+        st.info("Butuh minimal 1 kolom kategori dan 1 kolom angka pada sumber data.")
+        return
+
+    c1, c2, c3, c4 = st.columns(4)
+    rows_dim = c1.selectbox("Baris", cats, index=min(1, len(cats) - 1))
+    cols_dim = c2.selectbox("Kolom", ["—"] + [c for c in cats if c != rows_dim], 0)
+    measure = c3.selectbox("Measure", nums)
+    agg = c4.selectbox("Agregasi", list(viz.AGG_MAP), 0)
+
+    b1, b2, b3 = st.columns(3)
+    totals = b1.checkbox("Total baris & kolom", value=True)
+    highlight = b2.checkbox("Heat highlight (biru)", value=True)
+    money = b3.checkbox("Format uang", value=viz._is_money(measure))
+
+    try:
+        pt = df.pivot_table(
+            index=rows_dim, columns=(cols_dim if cols_dim != "—" else None),
+            values=measure, aggfunc=viz.AGG_MAP[agg],
+            margins=totals, margins_name="Total")
+        sty = pt.style
+        if highlight:
+            sty = sty.background_gradient(cmap="Blues", axis=None)
+        sty = sty.format(na_rep="—",
+                         formatter=lambda v: viz._fmt_val(v, money) if pd.notna(v) else "—")
+        st.dataframe(sty, use_container_width=True, height=380)
+        st.download_button("⬇️ Download crosstab (CSV)", pt.to_csv().encode("utf-8"),
+                           "tablite_crosstab.csv", "text/csv")
+    except Exception as e:
+        st.error(f"Gagal membuat crosstab: {e}")
 
 
 def page_explorer():
@@ -432,7 +477,7 @@ def main():
     nav = st.navigation([
         st.Page(page_dashboard, title="Dashboard", icon="🏠"),
         st.Page(page_chart_builder, title="Chart Builder", icon="📊"),
-        st.Page(page_explorer, title="Data Explorer", icon="🔍"),
+        st.Page(page_crosstab, title="Crosstab", icon="📋"),
         st.Page(page_calc, title="Calculated Fields", icon="🧮"),
         st.Page(page_write, title="Write Data", icon="✍️"),
         st.Page(page_connection, title="Data Source", icon="⚙️"),
