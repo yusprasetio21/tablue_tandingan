@@ -2,7 +2,7 @@
 
 > File ini yang dicek untuk tahu "sudah sampai mana". Update tiap kali ada progres.
 
-Terakhir diperbarui: 2026-12-30 11:52 WIB
+Terakhir diperbarui: 2026-12-30 12:32 WIB
 
 ## ✅ Selesai
 
@@ -23,6 +23,7 @@ Terakhir diperbarui: 2026-12-30 11:52 WIB
 | 13 | **Fitur ronde-3 (roadmap)** | Map/choropleth USA-states (kolom `State` ditambah ke demo data) · Drill-down tanggal Year→Quarter→Month→Week→Day di Dashboard · Parameter ala Tableau (ganti Measure utama → semua chart dashboard ikut) · Reference line rata-rata (putus-putus, di Dashboard & Chart Builder) · Export chart PNG (kaleido v1 + Chrome sistem terdeteksi otomatis). SMOKE_OK **10/10** + boot test HTTP 200 | 10:42 |
 | 14 | **Ronde-4 + push ke GitHub** | Dual-axis chart (2 measure, sumbu kanan) · Crosstab penuh (halaman baru: baris × kolom × measure, total, heat highlight biru, export CSV) · requirements.txt + kaleido. Repo di-init, .gitignore rapi (venv & artefak REA berat di-exclude), push ke https://github.com/yusprasetio21/tablue_tandingan. SMOKE_OK **11/11** + boot test HTTP 200 | 10:56 |
 | 15 | **App live di Streamlit Cloud + Data Source Endpoint** | App online via Streamlit Community Cloud (README ada panduan deploy). Fitur baru: sumber data **REST API (endpoint JSON)** — GET read-only, flatten JSON bersarang otomatis (`data.items` dll), deteksi angka/tanggal otomatis (pandas 3 dtype `str` ditangani), Bearer token opsional session-only, cache memori TTL 5 menit. Smoke + endpoint flatten/coerce OK, boot test HTTP 200 | 11:52 |
+| 16 | **Konversi ikon flat Material Symbols** | Semua emoji di UI diganti ikon flat Material Symbols (nav, judul, subheader, tombol, KPI metric, expander, info/warning, label sumber data) · bonus: pulihkan halaman **Data Explorer** yang hilang dari navigasi · hint kaleido diperbarui · auto-redeploy Streamlit Cloud | 12:32 |
 
 ## 🖥️ Cara menjalankan aplikasi
 
