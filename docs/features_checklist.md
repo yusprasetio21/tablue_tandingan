@@ -34,6 +34,7 @@ Legenda: ✅ sudah dibuat · 🔜 direncanakan · 🔬 perlu investigasi REA
 - [x] ✅ Cache memori ber-TTL (tidak menyimpan data)
 - [x] ✅ Calculated fields (formula sederhana)
 - [x] ✅ Insert opsional via Supabase REST (host + bearer token dari UI)
+- [x] ✅ Data Source REST API endpoint (GET JSON read-only, flatten bersarang otomatis, deteksi angka/tanggal, Bearer token opsional, cache memori TTL)
 - [ ] 🔜 Data blending (gabung 2 sumber)
 - [ ] 🔜 Grouping / bins
 - [ ] 🔜 Row-level security

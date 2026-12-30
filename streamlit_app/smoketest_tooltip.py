@@ -76,4 +76,21 @@ try:
 except Exception as e:
     print("PNG export dilewati (kaleido):", type(e).__name__, str(e)[:150])
 
+# Data source endpoint: flatten + smart-coerce (tanpa jaringan)
+import pandas as pd
+from core import data as core_data
+
+mock = {"status": "ok", "data": {"items": [
+    {"city": "Jakarta", "temp": "31.5", "ts": "2026-12-30T10:00:00Z"},
+    {"city": "Bandung", "temp": "27.0", "ts": "2026-12-30T10:00:00Z"},
+]}}
+recs = core_data._flatten_records(mock)
+assert len(recs) == 2 and recs[0]["city"] == "Jakarta", recs
+dfm = core_data._smart_coerce(pd.json_normalize(recs))
+assert str(dfm["temp"].dtype).startswith("float"), dfm.dtypes
+assert pd.api.types.is_datetime64_any_dtype(dfm["ts"]), dfm.dtypes
+assert len(core_data._flatten_records([{"a": 1}, {"a": 2}])) == 2
+assert core_data._flatten_records({"n": [1, 2, 3]})[0]["value"] == 1
+print("Endpoint flatten/coerce OK:", list(dfm.columns), dict(dfm.dtypes.astype(str)))
+
 print("SMOKE_OK", len(done), "tipe chart + tooltip ala Tableau")

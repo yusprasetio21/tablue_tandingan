@@ -433,14 +433,14 @@ def page_write():
 def page_connection():
     st.title("⚙️ Data Source")
     st.caption("Prinsip: data hanya dibaca & di-cache di memori (TTL) — tidak ada yang disimpan ke disk.")
-    mode = st.radio("Sumber data", ["Demo", "PostgreSQL (read-only)"], horizontal=True)
+    mode = st.radio("Sumber data", ["Demo", "PostgreSQL (read-only)", "REST API (endpoint JSON)"], horizontal=True)
 
     if mode == "Demo":
         n = st.slider("Jumlah baris demo", 500, 10_000, 2_000, 500)
         if st.button("🔄 Muat ulang demo data"):
             set_df(core_data.make_demo_data(n), f"📦 Demo data ({n:,} baris)")
             st.success("Demo data dimuat!")
-    else:
+    elif mode == "PostgreSQL (read-only)":
         url = st.text_input("SQLAlchemy URL (Postgres/Supabase)", type="password",
                             placeholder="postgresql+psycopg2://user:pass@host:5432/dbname")
         if st.button("🔌 Tes koneksi & daftar tabel"):
@@ -464,6 +464,21 @@ def page_connection():
                     st.rerun()
                 except Exception as e:
                     st.error(f"Gagal: {e}")
+    else:
+        st.caption("🌐 Baca endpoint JSON (read-only) — hasil hanya di-cache memori TTL 5 menit, tidak pernah ditulis ke disk.")
+        c1, c2 = st.columns([3, 1])
+        url = c1.text_input("URL endpoint", placeholder="https://api.example.com/v1/cuaca/now")
+        token = c2.text_input("Bearer token (opsional)", type="password")
+        rec_key = st.text_input("Jalur record (opsional, mis. data.items)",
+                                help="Dipakai kalau JSON-nya bersarang, mis. {\"data\": {\"items\": [...]}} → isi data.items")
+        if st.button("🔌 Ambil data dari endpoint"):
+            try:
+                dd = core_data.fetch_endpoint(url.strip(), token.strip() or None, rec_key.strip() or None)
+                set_df(dd, f"🌐 REST API: {url.strip()}")
+                st.success(f"Berhasil! {len(dd):,} baris × {len(dd.columns)} kolom dimuat ke memori.")
+                st.dataframe(dd.head(5), use_container_width=True, hide_index=True)
+            except Exception as e:
+                st.error(f"Gagal: {e}")
 
 
 # --------------------------------------------------------------------- main

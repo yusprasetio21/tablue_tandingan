@@ -105,3 +105,92 @@ def run_query(url: str, sql: str) -> pd.DataFrame:
 @st.cache_data(ttl=300, show_spinner="Memuat tabel...")
 def load_table(url: str, table: str, limit: int = 100_000) -> pd.DataFrame:
     return run_query(url, f'SELECT * FROM "{table}" LIMIT {int(limit)}')
+
+
+# ------------------------------------------------- REST API endpoint (JSON)
+def _flatten_records(obj, key: str | None = None) -> list:
+    """Ambil list-of-dict dari JSON apa pun (respons API umumnya dibungkus)."""
+    if key:
+        node = obj
+        for part in key.split("."):
+            node = node[part]
+        return list(node)
+    if isinstance(obj, list):
+        records = obj
+    elif isinstance(obj, dict):
+        records = None
+        for k in ("data", "results", "records", "items", "rows", "value", "features"):
+            v = obj.get(k)
+            if isinstance(v, list):
+                records = v
+                break
+            if isinstance(v, dict):
+                try:
+                    return _flatten_records(v)  # rekursi ke pembungkus umum
+                except ValueError:
+                    continue
+        if records is None:
+            for v in obj.values():
+                if isinstance(v, list) and v and isinstance(v[0], dict):
+                    records = v
+                    break
+        if records is None:
+            for v in obj.values():
+                if isinstance(v, list) and v:
+                    records = v  # list scalar -> nanti dibungkus satu kolom
+                    break
+        if records is None:
+            for v in obj.values():
+                if isinstance(v, dict):
+                    try:
+                        return _flatten_records(v)  # rekursi terakhir
+                    except ValueError:
+                        continue
+        if records is None:
+            raise ValueError("JSON tidak berisi daftar record — isi 'Jalur record' (mis. data.items).")
+    else:
+        raise ValueError("Format JSON tidak dikenali.")
+    if records and not isinstance(records[0], (dict, list)):
+        return [{"value": r} for r in records]  # list of scalar -> satu kolom
+    return records
+
+
+def _smart_coerce(df: pd.DataFrame) -> pd.DataFrame:
+    """Deteksi otomatis kolom angka & tanggal dari endpoint (string -> tipe benar)."""
+    out = df.copy()
+    for c in out.columns:
+        if not (pd.api.types.is_object_dtype(out[c]) or pd.api.types.is_string_dtype(out[c])):
+            continue
+        s = out[c].dropna()
+        if s.empty:
+            continue
+        try:
+            out[c] = pd.to_numeric(out[c])
+            continue
+        except (ValueError, TypeError):
+            pass
+        try:
+            parsed = pd.to_datetime(s, format="ISO8601", errors="coerce")
+            if parsed.notna().mean() >= 0.8:
+                out[c] = pd.to_datetime(out[c], format="ISO8601", errors="coerce")
+        except (ValueError, TypeError, OverflowError):
+            pass
+    return out
+
+
+@st.cache_data(ttl=300, show_spinner="Memanggil endpoint...")
+def fetch_endpoint(url: str, token: str | None = None, rec_key: str | None = None,
+                   timeout: int = 20) -> pd.DataFrame:
+    """GET endpoint JSON (read-only). Hasil hanya di-cache memori TTL 5 menit —
+    tidak pernah ditulis ke disk. Token hanya hidup di memori sesi."""
+    import requests
+
+    headers = {"Accept": "application/json", "User-Agent": "Tablite/0.2"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    r = requests.get(url, headers=headers, timeout=timeout)
+    r.raise_for_status()
+    records = _flatten_records(r.json(), rec_key)
+    if not records:
+        raise ValueError("Endpoint mengembalikan 0 record.")
+    return _smart_coerce(pd.json_normalize(records))
