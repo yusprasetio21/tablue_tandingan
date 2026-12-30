@@ -9,12 +9,14 @@ Tableau dipelajari, lalu **ditulis ulang** di Python — bukan menyalin kode.
 ```
 tablue_tandingan/
 ├── streamlit_app/        ← aplikasi utama
-│   ├── app.py            ← 6 halaman: Dashboard, Chart Builder, Explorer, Calc Fields, Write Data, Data Source
+│   ├── app.py            ← 8 halaman: Dashboard, Chart Builder, Crosstab, Explorer, Calc Fields, Write Data, Data Source
 │   ├── core/
 │   │   ├── data.py       ← demo data + konek DB read-only (cache memori TTL)
 │   │   ├── viz.py        ← chart engine ala Tableau (shelves + Show Me)
 │   │   └── supabase_io.py← insert via Supabase REST (host + bearer token dari UI)
 │   └── requirements.txt
+├── requirements.txt      ← dependensi (root, untuk Streamlit Cloud)
+├── packages.txt          ← paket apt (chromium, untuk export PNG di cloud)
 ├── tableau_analysis/     ← catatan investigasi REA
 ├── docs/                 ← checklist fitur & progress
 └── PROGRESS.md           ← status pengerjaan (cek di sini!)
@@ -32,6 +34,17 @@ python -m venv .venv
 Buka http://localhost:8501 — langsung jalan dengan **demo data**
 (Superstore-like, 2.000 baris, tanpa perlu database).
 
+## 🚀 Deploy ke Streamlit Community Cloud (gratis)
+
+1. Buka **https://share.streamlit.io** → **Sign in with GitHub** (akun `yusprasetio21`).
+2. Klik **Create app** (atau *New app*) → isi:
+   - **Repository:** `yusprasetio21/tablue_tandingan`
+   - **Branch:** `main`
+   - **Main file path:** `streamlit_app/app.py`
+3. Klik **Deploy** — tunggu ±2–3 menit → app online di `https://…streamlit.app`.
+
+Catatan: tiap `git push` ke repo ini otomatis me-redeploy app di cloud.
+
 ## Arsitektur data (sesuai prinsip "data tidak disimpan")
 
 - **Read**: konek langsung ke DB existing (PostgreSQL/Supabase pooler) via
@@ -47,6 +60,7 @@ Buka http://localhost:8501 — langsung jalan dengan **demo data**
 |---|---|
 | 🏠 Dashboard | Dashboard + KPI cards + filter global |
 | 📊 Chart Builder | Show Me + shelves (Columns/Rows/Color/Marks) + agregasi |
+| 📋 Crosstab | Crosstab penuh (baris × kolom × measure + total + heat highlight) |
 | 🔍 Data Explorer | View Data + export |
 | 🧮 Calculated Fields | Calculated field editor |
 | ✍️ Write Data | (tidak ada di Tableau) insert opsional via Supabase |
