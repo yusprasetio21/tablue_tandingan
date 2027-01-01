@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import io
 import re
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+from streamlit.components.v1 import declare_component
 
 from core import data as core_data
 from core import supabase_io
@@ -24,37 +26,99 @@ from core import viz
 
 st.set_page_config(page_title="Tablite", page_icon="📊", layout="wide")
 
-# --- Ikon flat & elegan: Material Symbols Rounded (Google) -----------------
-MATERIAL_CSS = (
-    '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family='
-    'Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&display=block">'
-    '<style>.material-symbols-rounded{font-family:"Material Symbols Rounded";'
-    "font-weight:normal;font-style:normal;display:inline-block;line-height:1;"
-    "white-space:nowrap;letter-spacing:normal;text-transform:none;direction:ltr;"
-    "-webkit-font-smoothing:antialiased}</style>"
+_SHELF = declare_component(
+    "shelf_builder",
+    path=str(Path(__file__).parent / "components" / "shelf"),
 )
+
+# --- Ikon flat & modern: inline SVG (Material Design) - tanpa CDN -----------
 _TAB_BLUE = "#4E79A7"
+_TAB_BLUE2 = "#6A99C9"
+
+_ICON = {
+    "space_dashboard": "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z",
+    "insert_chart": (
+        "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"
+        "M9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"
+    ),
+    "grid_on": (
+        "M20 2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"
+        "M8 20H4v-4h4v4zm0-6H4v-4h4v4zm0-6H4V4h4v4zm6 12h-4v-4h4v4zm0-6h-4v-4h4v4z"
+        "m0-6h-4V4h4v4zm6 12h-4v-4h4v4zm0-6h-4v-4h4v4zm0-6h-4V4h4v4z"
+    ),
+    "manage_search": (
+        "M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 "
+        "5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0"
+        "C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
+    ),
+    "calculate": "M18 4H6v2l6.5 6L6 18v2h12v-3h-7l5-5-5-5h7V4z",
+    "edit_note": (
+        "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41"
+        "l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+    ),
+    "database": "M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z",
+    "filter_alt": "M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z",
+    "tune": (
+        "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7z"
+        "m14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"
+    ),
+    "table_rows": "M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zm0-10v2h14V7H7z",
+    "visibility": (
+        "M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5z"
+        "M12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3"
+        "s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"
+    ),
+    "post_add": (
+        "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"
+        "m-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"
+    ),
+    "format_list_bulleted": (
+        "M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5z"
+        "m0-6c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zm0 12"
+        "c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2z"
+        "m0-6h14v-2H7v2zm0-8v2h14V5H7z"
+    ),
+}
 
 
-def _micon(name: str, size: int = 22, color: str = _TAB_BLUE) -> str:
-    return (f'<span class="material-symbols-rounded" style="font-size:{size}px;'
-            f"line-height:1;vertical-align:-{max(2, size // 6)}px;margin-right:8px;"
-            f'color:{color}">{name}</span>')
+def _chip(icon: str, size: int = 36) -> str:
+    """Chip gradient biru + ikon SVG putih (gaya SaaS modern, render di mana saja)."""
+    isz = int(size * 0.55)
+    return (
+        f'<span style="display:inline-flex;align-items:center;justify-content:center;'
+        f'width:{size}px;height:{size}px;border-radius:{max(8, size // 3)}px;'
+        f'background:linear-gradient(135deg,{_TAB_BLUE},{_TAB_BLUE2});'
+        f'box-shadow:0 2px 6px rgba(46,74,105,.28);flex:0 0 auto">'
+        f'<svg width="{isz}" height="{isz}" viewBox="0 0 24 24" fill="#FFFFFF">'
+        f'<path d="{_ICON[icon]}"/></svg></span>'
+    )
+
+
+def _chip_soft(icon: str, size: int = 28) -> str:
+    """Chip tint lembut untuk subheader."""
+    isz = int(size * 0.6)
+    return (
+        f'<span style="display:inline-flex;align-items:center;justify-content:center;'
+        f'width:{size}px;height:{size}px;border-radius:{max(7, size // 3)}px;'
+        f'background:rgba(78,121,167,.14);flex:0 0 auto">'
+        f'<svg width="{isz}" height="{isz}" viewBox="0 0 24 24" fill="{_TAB_BLUE}">'
+        f'<path d="{_ICON[icon]}"/></svg></span>'
+    )
 
 
 def page_title(icon: str, text: str):
-    """Judul halaman dengan ikon flat (pengganti st.title ber-emoji)."""
+    """Judul halaman: chip gradient + ikon SVG + teks."""
     st.markdown(
-        f'<h1 style="display:flex;align-items:center;gap:4px;'
-        f'margin:0.2rem 0 0.4rem 0;">{_micon(icon, 30)}<span>{text}</span></h1>',
+        f'<h1 style="display:flex;align-items:center;gap:12px;'
+        f'margin:0.2rem 0 0.55rem 0;">{_chip(icon, 38)}<span>{text}</span></h1>',
         unsafe_allow_html=True,
     )
 
 
 def sub_title(icon: str, text: str):
     st.markdown(
-        f'<h3 style="display:flex;align-items:center;gap:2px;'
-        f'margin:0.9rem 0 0.3rem 0;">{_micon(icon, 22)}<span>{text}</span></h3>',
+        f'<h3 style="display:flex;align-items:center;gap:9px;'
+        f'margin:1rem 0 0.35rem 0;">{_chip_soft(icon, 27)}<span>{text}</span></h3>',
         unsafe_allow_html=True,
     )
 
@@ -202,13 +266,21 @@ def page_dashboard():
     # ---- KPI cards ---------------------------------------------------------
     k1, k2, k3, k4 = st.columns(4)
     if sales_col:
-        k1.metric(f"Total {sales_col}", f"{dk[sales_col].sum():,.0f}")
+        with k1:
+            with st.container(border=True):
+                st.metric(f"Total {sales_col}", f"{dk[sales_col].sum():,.0f}")
     if profit_col:
-        k2.metric(f"Total {profit_col}", f"{dk[profit_col].sum():,.0f}")
+        with k2:
+            with st.container(border=True):
+                st.metric(f"Total {profit_col}", f"{dk[profit_col].sum():,.0f}")
     if sales_col and profit_col:
         ratio = dk[profit_col].sum() / dk[sales_col].sum() if dk[sales_col].sum() else 0
-        k3.metric("Profit Ratio", f"{ratio:.1%}")
-    k4.metric("Jumlah baris", f"{len(dk):,}")
+        with k3:
+            with st.container(border=True):
+                st.metric("Profit Ratio", f"{ratio:.1%}")
+    with k4:
+        with st.container(border=True):
+            st.metric("Jumlah baris", f"{len(dk):,}")
 
     # ---- 4 chart utama -----------------------------------------------------
     cats = [c for c in d.columns if d[c].dtype == object and d[c].nunique() <= 30]
@@ -262,17 +334,55 @@ def page_dashboard():
 
 def page_chart_builder():
     page_title("insert_chart", "Chart Builder")
-    st.caption("Ala 'Show Me' + shelf Tableau: pilih tipe marks, lalu mapping Columns (X), Rows (Y), Color, dan agregasi.")
+    st.caption("Drag & drop kolom ke zona X / Y / Warna (ala shelf Tableau) - atau klik tombol X / Y / kotak warna pada tiap kolom.")
     df = get_df()
     cols = list(df.columns)
     nums = df.select_dtypes("number").columns.tolist()
 
-    c1, c2, c3, c4, c5 = st.columns(5)
+    # --- shelf drag & drop (komponen kustom) --------------------------------
+    sig = "|".join(cols)
+    if st.session_state.get("shelf_sig") != sig:
+        st.session_state.shelf_sig = sig
+        st.session_state.shelf_ver = st.session_state.get("shelf_ver", 0) + 1
+        st.session_state.pop("shelf", None)
+        seed = {}
+        if cols:
+            seed["x"] = cols[0]
+        if nums:
+            seed["y"] = nums[0]
+        st.session_state.shelf_sel = seed
+
+    sel = _SHELF(
+        cols=[{"name": c, "num": c in nums} for c in cols],
+        initial=st.session_state.get("shelf_sel") or {},
+        ver=st.session_state.get("shelf_ver", 0),
+        key="shelf",
+    )
+    if sel is None:
+        sel = st.session_state.get("shelf_sel") or {}
+    st.session_state.shelf_sel = sel
+
+    sb1, _sb2 = st.columns([1, 6])
+    if sb1.button(":material/restart_alt: Kosongkan zona"):
+        st.session_state.shelf_sel = {}
+        st.session_state.shelf_ver = st.session_state.get("shelf_ver", 0) + 1
+        st.session_state.pop("shelf", None)
+        st.rerun()
+
+    x = sel.get("x") or None
+    y = sel.get("y") or None
+    color = sel.get("color") or None
+
+    c1, c2 = st.columns(2)
     ctype = c1.selectbox("Marks", ["Bar", "Line", "Area", "Donut", "Treemap", "Heatmap", "Map", "Dual Axis", "Scatter", "Box", "Histogram"], 0)
-    xcol = c2.selectbox("Columns (X)", ["—"] + cols, index=1 if cols else 0)
-    ycol = c3.selectbox("Rows (Y)", ["— (Count)"] + nums, 0)
-    agg = c4.selectbox("Agregasi", list(viz.AGG_MAP), 0)
-    ccol = c5.selectbox("Color", ["—"] + cols, 0)
+    agg = c2.selectbox("Agregasi", list(viz.AGG_MAP), 0)
+
+    if not x or not y:
+        st.info("Tarik minimal 1 kolom ke zona **X** dan 1 kolom angka ke **Y** untuk menggambar chart.")
+        return
+    if y not in nums:
+        st.info(f"Kolom **{y}** bukan angka - pilih kolom numerik untuk zona **Y**.")
+        return
 
     g1, g2, g3 = st.columns(3)
     grain = g1.selectbox("Date grain (jika X bertipe tanggal)", ["Month", "Year", "Quarter", "Week", "Day"], 0)
@@ -282,15 +392,15 @@ def page_chart_builder():
 
     y2 = None
     if ctype == "Dual Axis":
+        if len(nums) < 2:
+            st.info("Dual Axis butuh minimal 2 kolom angka pada sumber data.")
+            return
         y2 = st.selectbox("Measure kedua (sumbu kanan)", [c for c in nums if c != y], 0)
 
-    x = None if xcol == "—" else xcol
-    y = None if ycol.startswith("—") else ycol
-    color = None if ccol == "—" else ccol
     if ctype == "Dual Axis" and y and y2:
-        title = f"{y} vs {y2} by {x or '—'}"
+        title = f"{y} vs {y2} by {x}"
     else:
-        title = (f"{(viz.AGG_MAP[agg].title() if y else 'Count')} of {y or ''} by {x or '—'}"
+        title = (f"{(viz.AGG_MAP[agg].title() if y else 'Count')} of {y or ''} by {x or '-'}"
                  + (f", colored by {color}" if color else ""))
 
     try:
@@ -467,13 +577,27 @@ def page_write():
 def page_connection():
     page_title("database", "Data Source")
     st.caption("Prinsip: data hanya dibaca & di-cache di memori (TTL) — tidak ada yang disimpan ke disk.")
-    mode = st.radio("Sumber data", ["Demo", "PostgreSQL (read-only)", "REST API (endpoint JSON)"], horizontal=True)
+    mode = st.radio("Sumber data", ["Demo", "Upload file (CSV/Excel)", "PostgreSQL (read-only)", "REST API (endpoint JSON)"], horizontal=True)
 
     if mode == "Demo":
         n = st.slider("Jumlah baris demo", 500, 10_000, 2_000, 500)
         if st.button(":material/refresh: Muat ulang demo data"):
-            set_df(core_data.make_demo_data(n), f"f")
+            set_df(core_data.make_demo_data(n), f"Demo data ({n:,} baris)")
             st.success("Demo data dimuat!")
+    elif mode == "Upload file (CSV/Excel)":
+        st.caption("Tarik & lepas file ke kotak di bawah (drag & drop) - file hanya dibaca ke memori, tidak pernah disimpan ke disk.")
+        up = st.file_uploader("File data", type=["csv", "xlsx", "xls"], label_visibility="collapsed")
+        if up is not None:
+            try:
+                if up.name.lower().endswith((".xlsx", ".xls")):
+                    dd = pd.read_excel(up)
+                else:
+                    dd = pd.read_csv(up, sep=None, engine="python")
+                set_df(dd, f"Upload: {up.name} ({len(dd):,} baris)")
+                st.success(f"Berhasil! {len(dd):,} baris x {len(dd.columns)} kolom dimuat ke memori.")
+                st.dataframe(dd.head(5), use_container_width=True, hide_index=True)
+            except Exception as e:
+                st.error(f"Gagal membaca file: {e}")
     elif mode == "PostgreSQL (read-only)":
         url = st.text_input("SQLAlchemy URL (Postgres/Supabase)", type="password",
                             placeholder="postgresql+psycopg2://user:pass@host:5432/dbname")
@@ -493,7 +617,7 @@ def page_connection():
             if st.button(":material/table_view: Muat tabel"):
                 try:
                     dd = core_data.load_table(st.session_state.pg_url, t, int(limit))
-                    set_df(dd, f"f")
+                    set_df(dd, f"PostgreSQL: {t} ({len(dd):,} baris)")
                     st.success("Tabel dimuat ke memori (cache TTL 5 menit)")
                     st.rerun()
                 except Exception as e:
@@ -508,7 +632,7 @@ def page_connection():
         if st.button(":material/api: Ambil data dari endpoint"):
             try:
                 dd = core_data.fetch_endpoint(url.strip(), token.strip() or None, rec_key.strip() or None)
-                set_df(dd, f"f")
+                set_df(dd, f"REST API: {url.strip()}")
                 st.success(f"Berhasil! {len(dd):,} baris × {len(dd.columns)} kolom dimuat ke memori.")
                 st.dataframe(dd.head(5), use_container_width=True, hide_index=True)
             except Exception as e:
@@ -518,20 +642,23 @@ def page_connection():
 # --------------------------------------------------------------------- main
 def main():
     ensure_state()
-    st.markdown(MATERIAL_CSS, unsafe_allow_html=True)
     with st.sidebar:
-        st.markdown(f'<h2 style="display:flex;align-items:center;gap:6px;margin:0.2rem 0 0.6rem 0;">{_micon("space_dashboard", 26)}<span>Tablite</span></h2>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div style="display:flex;align-items:center;gap:10px;margin:0.2rem 0 0.6rem 0;">'
+            f'{_chip("space_dashboard", 34)}<span style="font-size:20px;font-weight:800;letter-spacing:.2px;">Tablite</span></div>',
+            unsafe_allow_html=True,
+        )
         st.caption(st.session_state.source_label)
         st.divider()
 
     nav = st.navigation([
-        st.Page(page_dashboard, title="Dashboard", icon=":material/space_dashboard:"),
-        st.Page(page_chart_builder, title="Chart Builder", icon=":material/insert_chart:"),
-        st.Page(page_crosstab, title="Crosstab", icon=":material/grid_on:"),
-        st.Page(page_explorer, title="Data Explorer", icon=":material/manage_search:"),
-        st.Page(page_calc, title="Calculated Fields", icon=":material/calculate:"),
-        st.Page(page_write, title="Write Data", icon=":material/edit_note:"),
-        st.Page(page_connection, title="Data Source", icon=":material/database:"),
+        st.Page(page_dashboard, title="Dashboard", icon=":material/space_dashboard:", url_path="dashboard"),
+        st.Page(page_chart_builder, title="Chart Builder", icon=":material/insert_chart:", url_path="chart_builder"),
+        st.Page(page_crosstab, title="Crosstab", icon=":material/grid_on:", url_path="crosstab"),
+        st.Page(page_explorer, title="Data Explorer", icon=":material/manage_search:", url_path="explorer"),
+        st.Page(page_calc, title="Calculated Fields", icon=":material/calculate:", url_path="calc"),
+        st.Page(page_write, title="Write Data", icon=":material/edit_note:", url_path="write"),
+        st.Page(page_connection, title="Data Source", icon=":material/database:", url_path="data_source"),
     ])
     nav.run()
 
