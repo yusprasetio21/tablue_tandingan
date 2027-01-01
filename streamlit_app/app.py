@@ -332,98 +332,106 @@ def page_dashboard():
     st.dataframe(dk.tail(10), use_container_width=True, hide_index=True)
 
 
+_WS_MAX_ROWS = 1200  # baris mentah dikirim ke komponen (chart tetap pakai agregasi JS)
+
+
+def _ws_payload(df: pd.DataFrame):
+    """Paket ringkas untuk workspace ala Tableau: baris mentah + metadata kolom."""
+    d = df
+    if len(d) > _WS_MAX_ROWS:
+        d = d.sample(_WS_MAX_ROWS, random_state=7).sort_index()
+    kinds, distinct = {}, {}
+    for c in d.columns:
+        s = d[c]
+        if pd.api.types.is_datetime64_any_dtype(s):
+            kinds[c] = "datetime"
+        elif pd.api.types.is_numeric_dtype(s):
+            kinds[c] = "num"
+        else:
+            kinds[c] = "dim"
+            try:
+                vals = s.dropna().astype(str).unique().tolist()
+                if len(vals) <= 14:
+                    distinct[c] = sorted(vals)
+            except Exception:
+                pass
+
+    def conv(v):
+        try:
+            if pd.isna(v):
+                return None
+        except Exception:
+            pass
+        if isinstance(v, (pd.Timestamp,)):
+            return v.strftime("%Y-%m-%d")
+        if hasattr(v, "item"):
+            try:
+                return v.item()
+            except Exception:
+                return str(v)
+        if isinstance(v, (int, float, str, bool)) or v is None:
+            return v
+        return str(v)
+
+    rows = [{c: conv(d.iloc[i][c]) for c in d.columns} for i in range(len(d))]
+    return {"rows_raw": rows, "meta": {"kinds": kinds, "distinct": distinct}}
+
+
 def page_chart_builder():
     page_title("insert_chart", "Chart Builder")
-    st.caption("Drag & drop kolom ke zona X / Y / Warna (ala shelf Tableau) - atau klik tombol X / Y / kotak warna pada tiap kolom.")
+    st.caption("Workspace ala Tableau: panel Data (Dimensions/Measures) → Columns / Rows / Marks → kanvas chart.")
     df = get_df()
     cols = list(df.columns)
     nums = df.select_dtypes("number").columns.tolist()
+    dims = [c for c in cols if c not in nums]
 
-    # --- shelf drag & drop (komponen kustom) --------------------------------
     sig = "|".join(cols)
-    if st.session_state.get("shelf_sig") != sig:
-        st.session_state.shelf_sig = sig
-        st.session_state.shelf_ver = st.session_state.get("shelf_ver", 0) + 1
-        st.session_state.pop("shelf", None)
-        seed = {}
-        if cols:
-            seed["x"] = cols[0]
+    if st.session_state.get("ws_sig") != sig:
+        st.session_state.ws_sig = sig
+        st.session_state.ws_ver = st.session_state.get("ws_ver", 0) + 1
+        st.session_state.pop("ws", None)
+        init = {"columns": [], "rows": [], "type": "Bar", "agg": "Sum", "grain": "Month"}
+        if dims:
+            # default = dimensi paling informatif (kardinalitas 3-12), mis. Category / Region
+            def _card(c):
+                try:
+                    n = df[c].nunique(dropna=True)
+                except Exception:
+                    n = 999
+                return n if 3 <= n <= 12 else 999
+            pick = sorted(dims, key=lambda c: (_card(c), dims.index(c)))[0]
+            init["columns"] = [{"name": pick, "role": "dim"}]
         if nums:
-            seed["y"] = nums[0]
-        st.session_state.shelf_sel = seed
+            init["rows"] = [{"name": nums[0], "role": "mea"}]
+        st.session_state.ws_state = init
+
+    st_state = st.session_state.get("ws_state") or {"columns": [], "rows": []}
+    payload = _ws_payload(df)
 
     sel = _SHELF(
-        cols=[{"name": c, "num": c in nums} for c in cols],
-        initial=st.session_state.get("shelf_sel") or {},
-        ver=st.session_state.get("shelf_ver", 0),
-        key="shelf",
+        cols=[{"name": c, "role": ("dim" if c in dims else "mea")} for c in cols],
+        initial=dict(st_state, **payload),
+        ver=st.session_state.get("ws_ver", 0),
+        key="ws",
     )
-    if sel is None:
-        sel = st.session_state.get("shelf_sel") or {}
-    st.session_state.shelf_sel = sel
-
-    sb1, _sb2 = st.columns([1, 6])
-    if sb1.button(":material/restart_alt: Kosongkan zona"):
-        st.session_state.shelf_sel = {}
-        st.session_state.shelf_ver = st.session_state.get("shelf_ver", 0) + 1
-        st.session_state.pop("shelf", None)
-        st.rerun()
-
-    x = sel.get("x") or None
-    y = sel.get("y") or None
-    color = sel.get("color") or None
-
-    c1, c2 = st.columns(2)
-    ctype = c1.selectbox("Marks", ["Bar", "Line", "Area", "Donut", "Treemap", "Heatmap", "Map", "Dual Axis", "Scatter", "Box", "Histogram"], 0)
-    agg = c2.selectbox("Agregasi", list(viz.AGG_MAP), 0)
-
-    if not x or not y:
-        st.info("Tarik minimal 1 kolom ke zona **X** dan 1 kolom angka ke **Y** untuk menggambar chart.")
-        return
-    if y not in nums:
-        st.info(f"Kolom **{y}** bukan angka - pilih kolom numerik untuk zona **Y**.")
-        return
-
-    g1, g2, g3 = st.columns(3)
-    grain = g1.selectbox("Date grain (jika X bertipe tanggal)", ["Month", "Year", "Quarter", "Week", "Day"], 0)
-    sort_desc = g2.checkbox("Sort nilai descending", value=True)
-    ref = g3.checkbox("Garis referensi rata-rata", value=False,
-                      help="Ala Tableau reference line: garis putus-putus pada rata-rata")
-
-    y2 = None
-    if ctype == "Dual Axis":
-        if len(nums) < 2:
-            st.info("Dual Axis butuh minimal 2 kolom angka pada sumber data.")
-            return
-        y2 = st.selectbox("Measure kedua (sumbu kanan)", [c for c in nums if c != y], 0)
-
-    if ctype == "Dual Axis" and y and y2:
-        title = f"{y} vs {y2} by {x}"
-    else:
-        title = (f"{(viz.AGG_MAP[agg].title() if y else 'Count')} of {y or ''} by {x or '-'}"
-                 + (f", colored by {color}" if color else ""))
-
-    try:
-        fig = viz.build_chart(df, ctype, x=x, y=y, y2=y2, agg=agg, color=color,
-                              date_grain=grain, sort_desc=sort_desc, ref_line=ref, title=title)
-        st.plotly_chart(fig, use_container_width=True)
-
-        e1, _, _ = st.columns([1, 1, 4])
-        if e1.button(":material/image: Export PNG"):
-            try:
-                png = fig.to_image(format="png", width=1280, height=720, scale=2)
-                st.download_button(":material/download: Download chart.png", png, "tablite_chart.png", "image/png")
-            except Exception as e:
-                st.info(f"Export PNG gagal: {e} — coba: pip install -U kaleido")
-    except Exception as e:
-        st.error(f"Gagal membuat chart: {e}")
+    if sel is not None and isinstance(sel, dict) and sel.get("x") is not None:
+        role = lambda n: "dim" if n in dims else "mea"
+        st.session_state.ws_state = {
+            "columns": [{"name": n, "role": role(n)} for n in (sel.get("cols_shelf") or [])],
+            "rows": [{"name": n, "role": role(n)} for n in (sel.get("rows_shelf") or [])],
+            "color": sel.get("color"), "type": sel.get("type") or "Bar",
+            "agg": sel.get("agg") or "Sum", "grain": sel.get("grain") or "Month",
+        }
 
     with st.expander("Padanan pandas dari chart ini", icon=":material/code:"):
-        if y:
-            src = f'df.groupby("{x}")["{y}"].{viz.AGG_MAP[agg]}()'
+        st_session = st.session_state.get("ws_state") or {}
+        x = (st_session.get("columns") or [{}])[0].get("name") if st_session.get("columns") else None
+        y = (st_session.get("rows") or [{}])[0].get("name") if st_session.get("rows") else None
+        agg = st_session.get("agg") or "Sum"
+        if x and y:
+            st.code(f'df.groupby("{x}")["{y}"].{viz.AGG_MAP.get(agg, "sum")}()', language="python")
         else:
-            src = f'df.groupby("{x}").size()'
-        st.code(src, language="python")
+            st.code("# tarik field ke Columns dan Rows", language="python")
 
 
 def page_crosstab():

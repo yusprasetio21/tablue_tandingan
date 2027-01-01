@@ -4,201 +4,552 @@
 <meta charset="utf-8"/>
 <style>
   :root{
-    --tb:#4E79A7; --tb2:#6A99C9;
-    --ink:#EDF1F7; --muted:#94A3B8; --line:rgba(148,163,184,.22);
-    --panel:#111827; --panel2:#0E1626; --chip:#1B2537; --chipLine:rgba(148,163,184,.28);
-    --accent:#7FB3E3; --accentInk:#0B1626;
+    --bg:#FFFFFF; --panel:#FFFFFF; --bd:#E2E4E9; --bd2:#D1D5DB;
+    --ink:#1F2328; --muted:#6B7280; --soft:#9CA3AF;
+    --blue:#4E79A7; --blue2:#6A99C9; --teal:#2F8F8A; --green:#3E9B63;
+    --orange:#F28E2B; --red:#E15759;
+    --hdr:#FAFAFB; --hover:#F3F6FA;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;background:transparent}
-  body{font-family:'Source Sans Pro','Segoe UI',Roboto,system-ui,sans-serif;color:var(--ink);padding:2px 2px 8px}
-  .wrap{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
-  .panel{flex:1 1 340px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.03) inset}
-  .panel h5{margin:0;padding:8px 12px;font-size:10.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);background:var(--panel2);border-bottom:1px solid var(--line);font-weight:700;display:flex;align-items:center;gap:7px}
-  .dot{width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,var(--tb),var(--tb2));display:inline-block}
+  body{font-family:'Segoe UI',-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif;
+       color:var(--ink);font-size:12px;padding:0 0 6px}
 
-  .cols{padding:10px;display:flex;flex-wrap:wrap;gap:7px;max-height:186px;overflow:auto}
-  .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 7px 5px 10px;border-radius:10px;background:var(--chip);border:1px solid var(--chipLine);font-size:12.5px;cursor:grab;user-select:none;transition:border-color .12s, box-shadow .12s, transform .06s;max-width:100%}
-  .chip:hover{border-color:var(--tb2);box-shadow:0 2px 10px rgba(78,121,167,.30)}
-  .chip:active{cursor:grabbing;transform:scale(.99)}
-  .chip.dragging{opacity:.45}
-  .chip .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:132px}
-  .chip .d{font-size:9.5px;padding:1px 5px;border-radius:6px;background:rgba(148,163,184,.16);color:#B6C6DB;font-weight:700;letter-spacing:.2px}
-  .chip .d.num{background:rgba(127,179,227,.20);color:#A9CFF5}
-  .mini{border:1px solid var(--chipLine);background:transparent;border-radius:6px;font-size:10px;padding:1px 6px;cursor:pointer;color:#A9B8CC;font-weight:700;line-height:1.55;transition:all .12s}
-  .mini:hover{border-color:var(--tb2);color:#fff;background:rgba(78,121,167,.22)}
-  .mini.on{background:var(--tb);border-color:var(--tb);color:#fff}
-  .mini.z{font-size:9px}
+  .ws{display:grid;grid-template-columns:212px 1fr;gap:0;border:1px solid var(--bd);
+      border-radius:3px;background:var(--bg);overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.06)}
 
-  .zones{display:flex;flex-direction:column;gap:8px;padding:10px}
-  .zone{border:1.5px dashed rgba(148,163,184,.34);border-radius:11px;min-height:44px;padding:6px 10px;display:flex;align-items:center;gap:10px;background:#0C1422;transition:border-color .14s, background .14s, box-shadow .14s}
-  .zone.drag{border-color:var(--tb2);background:rgba(78,121,167,.16);box-shadow:0 0 0 3px rgba(78,121,167,.16)}
-  .zone .lbl{font-size:11px;color:var(--muted);font-weight:700;min-width:92px;letter-spacing:.3px;text-transform:uppercase}
-  .zone .val{font-size:12.5px;font-weight:700;color:var(--accentInk);background:linear-gradient(135deg,#8FC0EF,#7FB3E3);padding:3px 4px 3px 10px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;max-width:74%;overflow:hidden;box-shadow:0 1px 6px rgba(78,121,167,.35)}
-  .zone .val span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .zone .val .x{cursor:pointer;color:#0B1626;font-weight:700;border:none;background:rgba(11,22,38,.10);font-size:11px;line-height:1;padding:3px 5px;border-radius:6px}
-  .zone .val .x:hover{background:rgba(11,22,38,.22)}
-  .zone .hint{font-size:11.5px;color:#7C8CA3;font-style:italic}
-  .empty{font-size:12px;color:var(--muted);padding:6px 2px}
+  /* ------------- LEFT: Data pane ala Tableau ------------- */
+  .side{border-right:1px solid var(--bd);background:var(--panel);display:flex;flex-direction:column;min-width:0}
+  .sidetop{display:flex;gap:0;border-bottom:1px solid var(--bd);background:var(--hdr)}
+  .tab{padding:7px 10px;font-size:11.5px;font-weight:600;color:var(--muted);cursor:default;border-bottom:2px solid transparent}
+  .tab.on{color:var(--ink);border-bottom-color:var(--blue);background:#fff}
+  .sec{padding:7px 9px 4px}
+  .sec h6{margin:0 0 5px 0;font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--soft);font-weight:700}
+  .field{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:3px;cursor:grab;user-select:none;
+         font-size:12px;line-height:1.35;margin-bottom:1px}
+  .field:hover{background:var(--hover)}
+  .field.dragging{opacity:.4}
+  .field .ic{width:14px;height:14px;flex:0 0 14px;display:inline-flex;align-items:center;justify-content:center;
+             font-size:9px;font-weight:800;border-radius:2px}
+  .ic.dim{background:#E3F0EA;color:#2F7D63}
+  .ic.mea{background:#E3EDF7;color:#3B6EA5}
+  .field .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .field .or{margin-left:auto;color:var(--soft);font-size:10px}
+
+  /* ------------- RIGHT: workspace ------------- */
+  .main{display:flex;flex-direction:column;min-width:0;background:#fff}
+  .topbar{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--bd);background:var(--hdr)}
+  .brand{display:flex;align-items:center;gap:7px;font-weight:700;font-size:12px;color:#374151}
+  .brand .dot{width:8px;height:8px;border-radius:2px;background:linear-gradient(135deg,var(--blue),var(--blue2))}
+  .spacer{flex:1}
+  .ghost{border:1px solid var(--bd2);background:#fff;color:#374151;border-radius:4px;font-size:11.5px;
+         padding:3px 9px;cursor:pointer}
+  .ghost:hover{border-color:var(--blue);color:var(--blue)}
+
+  /* shelves: Columns / Rows */
+  .shelves{display:flex;flex-direction:column;gap:0}
+  .shelf{display:flex;align-items:center;gap:8px;padding:5px 10px;border-bottom:1px solid var(--bd);min-height:34px}
+  .shelf .mark{font-size:11px;color:var(--soft);width:52px;flex:0 0 52px;text-align:right;letter-spacing:.2px}
+  .shelf .drop{flex:1;display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:24px;
+               padding:3px 7px;border-radius:3px;border:1px dashed transparent;background:#FBFBFC}
+  .shelf .drop.over{border-color:var(--blue);background:#F1F6FC}
+  .shelf .drop .ph{font-size:11px;color:var(--soft);font-style:italic}
+
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:2px 4px 2px 8px;border-radius:12px;font-size:11.5px;
+        font-weight:600;color:#fff;cursor:grab;max-width:100%}
+  .pill.dim{background:linear-gradient(135deg,#4E79A7,#5E8CB8)}
+  .pill.mea{background:linear-gradient(135deg,#3F8F7B,#57A893)}
+  .pill .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pill .x{border:none;background:rgba(255,255,255,.22);color:#fff;border-radius:9px;width:15px;height:15px;
+           line-height:15px;font-size:10px;cursor:pointer;padding:0}
+  .pill .x:hover{background:rgba(255,255,255,.4)}
+
+  /* Marks card + filters row */
+  .mid{display:flex;border-bottom:1px solid var(--bd)}
+  .card{flex:0 0 190px;border-right:1px solid var(--bd);padding:7px 9px}
+  .card h6{margin:0 0 6px 0;font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;color:var(--soft);font-weight:700}
+  .marksrow{display:flex;gap:4px;flex-wrap:wrap}
+  .mbtn{border:1px solid var(--bd);border-radius:3px;background:#fff;font-size:10.5px;padding:3px 7px;
+        cursor:pointer;color:#4B5563;user-select:none}
+  .mbtn.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+  .mbtn:hover{border-color:var(--blue)}
+  .dropmin{min-height:30px;border:1px dashed var(--bd2);border-radius:3px;padding:3px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  .dropmin.over{border-color:var(--blue);background:#F1F6FC}
+  .dropmin .ph{font-size:10.5px;color:var(--soft);font-style:italic}
+  .encb{font-size:10.5px;border:1px solid var(--bd);border-radius:3px;padding:2px 6px;cursor:grab;background:#fff}
+
+  /* canvas */
+  .canvas{flex:1;min-height:330px;display:flex;flex-direction:column;position:relative;background:#fff}
+  .conthead{display:flex;align-items:center;gap:8px;padding:8px 12px 0 12px}
+  .conthead .ttl{font-size:13.5px;font-weight:700;color:#222}
+  .conthead .sub{font-size:11px;color:var(--muted)}
+  .plot{flex:1;height:300px;min-height:300px;max-height:300px;display:flex;align-items:center;justify-content:center;
+        color:var(--soft);font-size:12px;padding:6px 10px;overflow:hidden}
+  .plot svg{width:100%;height:288px;display:block}
+
+  /* legend */
+  .legend{position:absolute;right:10px;top:38px;background:rgba(255,255,255,.96);border-radius:3px;
+          padding:6px 8px;font-size:11px;min-width:96px;box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+  .legend .lt{font-weight:700;color:#374151;margin-bottom:4px}
+  .legend .li{display:flex;align-items:center;gap:6px;line-height:1.7;color:#374151;cursor:pointer}
+  .legend .li.off{opacity:.35;text-decoration:line-through}
+  .legend .sw{width:11px;height:11px;border-radius:2px;flex:0 0 11px}
+
+  /* filter panel */
+  .flt{border-bottom:1px solid var(--bd);padding:6px 10px;display:flex;align-items:center;gap:8px;font-size:11.5px;color:#374151;background:#FBFBFC}
+  .flt select{border:1px solid var(--bd2);border-radius:3px;font-size:11.5px;padding:2px 5px;background:#fff;color:#374151}
+  .flt .fl{font-weight:600;color:var(--soft);text-transform:uppercase;font-size:10px;letter-spacing:.5px}
+  .flt .chips{display:flex;flex-wrap:wrap;gap:4px}
+  .fchip{border:1px solid var(--bd2);border-radius:10px;padding:1px 8px;cursor:pointer;background:#fff}
+  .fchip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .hint{font-size:11px;color:var(--soft);padding:6px 12px 10px}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 (function () {
-  var ZONES = [["x", "X (sumbu bawah)"], ["y", "Y (nilai)"], ["color", "Warna"]];
-  var cols = [], state = {}, ver = null;
+  var PALETTE = ["#4E79A7","#F28E2B","#E15759","#76B7B2","#59A14F","#EDC948","#B07AA1","#FF9DA7","#9C755F","#BAB0AC"];
+  var MARKS = ["Bar","Line","Area","Donut","Treemap","Heatmap","Scatter","Box","Histogram"];
+  var AGG = ["Sum","Average","Count","Min","Max"];
+  var GRAIN = ["Month","Year","Quarter","Week","Day"];
 
-  function esc(s) {
-    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-                    .replace(/"/g, "&quot;");
-  }
+  var cols = [], rows = [], state = {}, ver = null, filters = {}, hidden = [], aggOf = {};
 
-  /* ---------- protokol Streamlit (postMessage langsung, tanpa ESM) ---------- */
-  function post(type, data) {
-    window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, data || {}), "*");
-  }
-  function setReady() { post("streamlit:componentReady", { apiVersion: 1 }); }
-  function setValue(v) { post("streamlit:setComponentValue", { value: v, dataType: "json" }); }
+  function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function col(name){ for (var i=0;i<cols.length;i++) if(cols[i].name===name) return cols[i]; return null; }
+
+  /* ---------- protokol Streamlit ---------- */
+  function post(type, data){ window.parent.postMessage(Object.assign({isStreamlitMessage:true, type:type}, data||{}), "*"); }
+  function setReady(){ post("streamlit:componentReady", {apiVersion:1}); }
+  function setValue(v){ post("streamlit:setComponentValue", {value:v, dataType:"json"}); }
   var lastH = 0;
-  function setHeight() {
-    var h = Math.max(50, document.documentElement.scrollHeight || 0);
-    if (h !== lastH) { lastH = h; post("streamlit:setFrameHeight", { height: h }); }
+  function setHeight(){
+    var el = document.getElementById("app");
+    if (!el) return;
+    // ukur tinggi konten sebenarnya (bukan tinggi iframe) agar tidak umpan-balik
+    var h = 0;
+    Array.prototype.forEach.call(el.children, function (c) {
+      h += c.getBoundingClientRect().height + (parseFloat(getComputedStyle(c).marginBottom) || 0);
+    });
+    h = Math.max(360, Math.ceil(h) + 10);
+    if (h !== lastH) { lastH = h; post("streamlit:setFrameHeight", {height: h}); }
   }
 
-  function push() {
-    var out = {};
-    ZONES.forEach(function (z) { out[z[0]] = (colIdx(state[z[0]]) >= 0) ? cols[colIdx(state[z[0]])].name : null; });
+  /* ---------- packing nilai ke Streamlit (satu sumber kebenaran: state) ---------- */
+  function currentXY(){
+    var x = null, y = null;
+    var colsS = state.columns || [], rowsS = state.rows || [];
+    // Tableau: dimension di Columns = sumbu X; dimension di Rows = sumbu Y (kategori).
+    var dimCol = colsS.find(function(p){ return p.role === "dim"; });
+    var meaCol = colsS.find(function(p){ return p.role !== "dim"; });
+    var dimRow = rowsS.find(function(p){ return p.role === "dim"; });
+    var meaRow = rowsS.find(function(p){ return p.role !== "dim"; });
+    if (dimCol) x = dimCol.name;
+    else if (dimRow) x = dimRow.name;
+    else if (colsS.length) x = colsS[0].name;
+    if (meaRow) y = meaRow.name;
+    else if (meaCol) y = meaCol.name;
+    else if (dimCol && rowsS.length) y = rowsS[0].name;
+    return {x:x, y:y};
+  }
+
+  function push(){
+    var xy = currentXY();
+    var out = {x: xy.x, y: xy.y, color: state.color || null,
+               agg: state.agg || "Sum", type: state.type || "Bar", grain: state.grain || "Month",
+               ref: !!state.ref, sort: state.sort !== false,
+               cols_shelf: (state.columns||[]).map(function(p){return p.name;}),
+               rows_shelf: (state.rows||[]).map(function(p){return p.name;}),
+               filters: filters, hidden: hidden};
     setValue(out);
   }
-  function colIdx(name) {
-    if (!name) return -1;
-    for (var i = 0; i < cols.length; i++) if (cols[i].name === name) return i;
-    return -1;
+
+  /* ---------- agregasi di sisi klien (chart update instan tanpa round-trip) ---------- */
+  var AGGJS = { "Sum": "sum", "Average": "avg", "Count": "cnt", "Min": "min", "Max": "max" };
+
+  function grainKey(v, g){
+    if (!v) return "";
+    var s = String(v);
+    var m = s.match(/^(\d{4})-(\d{2})/);
+    if (!m) return s;
+    var y = m[1], mo = m[2];
+    if (g === "Year") return y;
+    if (g === "Quarter") return y + "-Q" + (Math.floor((parseInt(mo,10)-1)/3)+1);
+    if (g === "Month") return y + "-" + mo;
+    return s.slice(0,10);
+  }
+
+  function computeData(){
+    var rows = state.rows_raw || null;
+    var xy = currentXY();
+    var x = xy.x, y = xy.y, c = state.color || null;
+    var meta = state.meta || {};
+    var kinds = meta.kinds || {};
+    var err = null;
+    if (!rows || !rows.length || !x) {
+      return { cats: [], series: [], filters: (state.filters_panel||[]), type: state.type, colorTitle: c||"" };
+    }
+    // filter aktif
+    var keep = [];
+    rows.forEach(function(r){
+      for (var f in filters) {
+        if (!filters[f] || !filters[f].length) continue;
+        var v = String(r[f]);
+        if (filters[f].indexOf(v) < 0) return;
+      }
+      keep.push(r);
+    });
+
+    var isDate = kinds[x] === "datetime";
+    var buckets = {}, order = [], groups = [];
+    keep.forEach(function(r){
+      var k = isDate ? grainKey(r[x], state.grain) : String(r[x]);
+      if (!buckets[k]) { buckets[k] = {}; order.push(k); }
+      var g = c ? String(r[c]) : "__all__";
+      if (groups.indexOf(g) < 0) groups.push(g);
+      var v = Number(r[y]);
+      if (!isFinite(v)) v = 0;
+      if (!buckets[k][g]) buckets[k][g] = { sum: 0, n: 0, min: v, max: v };
+      var b = buckets[k][g];
+      b.sum += v; b.n += 1; if (v < b.min) b.min = v; if (v > b.max) b.max = v;
+    });
+
+    var aggf = AGGJS[state.agg] || "sum";
+    function val(b){
+      if (!b) return 0;
+      if (aggf === "avg") return b.sum / (b.n || 1);
+      if (aggf === "cnt") return b.n;
+      if (aggf === "min") return b.min;
+      if (aggf === "max") return b.max;
+      return b.sum;
+    }
+
+    // urutkan kategori: default descending bila abaikan kolom tanggal
+    var cats = order.slice();
+    if (isDate) cats.sort();
+    else {
+      cats.sort(function(a,b){
+        var sa = 0, sb = 0;
+        groups.forEach(function(g){ sa += val(buckets[a][g]); sb += val(buckets[b][g]); });
+        return sb - sa;
+      });
+    }
+    cats = cats.slice(0, 80);
+
+    var series = groups.map(function(g, i){
+      return {
+        name: (g === "__all__") ? (state.agg + "(" + (y||"") + ")") : g,
+        color: PALETTE[i % PALETTE.length],
+        values: cats.map(function(k){ return val(buckets[k][g]); })
+      };
+    });
+    var visible = series.filter(function(s){ return hidden.indexOf(s.name) < 0; });
+
+    // panel filter (nilai unik tiap dim kategorikal)
+    var flt = [];
+    [x, c].forEach(function(nm){
+      if (nm && kinds[nm] === "dim" && (meta.distinct && meta.distinct[nm])) {
+        flt.push({ name: nm, values: meta.distinct[nm] });
+      }
+    });
+
+    return { cats: cats, series: visible, type: state.type, colorTitle: c||"", filters: flt };
+  }
+
+  /* ---------- SVG chart (mini, ala Tableau) ---------- */
+  function niceTicks(max, n){
+    if (!(max>0)) return [0];
+    var step = Math.pow(10, Math.floor(Math.log(max/n)/Math.LN10));
+    var err = (max/n)/step;
+    if (err>=7.5) step*=10; else if (err>=3) step*=5; else if (err>=1.5) step*=2;
+    var out=[], v=0; while(v<=max*1.05){ out.push(v); v += step; }
+    return out;
+  }
+  function fmtNum(v){
+    if (Math.abs(v)>=1000000) return (v/1000000).toFixed(1).replace(/\.0$/,"")+"M";
+    if (Math.abs(v)>=1000) return (v/1000).toFixed(1).replace(/\.0$/,"")+"k";
+    return (Math.round(v*100)/100).toString();
+  }
+  function renderChart(){
+    var host = document.getElementById("plot");
+    if (!host) return;
+    var d = (state && state.rows_raw && state.rows_raw.length) ? computeData() : ((state && state.data) || null);
+    if (!d || !d.cats || !d.cats.length) {
+      host.innerHTML = '<div style="color:#9CA3AF;font-size:12px">Tarik field ke <b>Columns</b> atau <b>Rows</b>, atau pilih Marks.</div>';
+      return;
+    }
+    var W = Math.max(420, host.clientWidth || 620), H = 288;
+    var ml=48, mr=14, mt=14, mb=36;
+    var pw = W-ml-mr, ph = H-mt-mb;
+    var cats = d.cats, series = d.series || [];
+    var maxV = 0, minV = 0;
+    series.forEach(function(s){ (s.values||[]).forEach(function(v){ if(v>maxV)maxV=v; if(v<minV)minV=v; }); });
+    var ticks = niceTicks(maxV||1, 5), top = ticks[ticks.length-1] || 1;
+    var y = function(v){ return mt + ph - (v/top)*ph; };
+    var out = [];
+    out.push('<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet" style="width:100%;height:288px;display:block">');
+    // grid + y labels
+    ticks.forEach(function(t){
+      var yy = y(t);
+      out.push('<line x1="'+ml+'" y1="'+yy+'" x2="'+(W-mr)+'" y2="'+yy+'" stroke="#E9EAEE" stroke-width="1"/>');
+      out.push('<text x="'+(ml-7)+'" y="'+(yy+3.5)+'" text-anchor="end" font-size="10" fill="#6B7280">'+esc(fmtNum(t))+'</text>');
+    });
+    out.push('<line x1="'+ml+'" y1="'+(mt+ph)+'" x2="'+(W-mr)+'" y2="'+(mt+ph)+'" stroke="#C5C9D2" stroke-width="1"/>');
+    var n = cats.length, band = pw/Math.max(1,n);
+    // category labels (rotasi bila banyak)
+    var every = Math.max(1, Math.ceil(n/12));
+    cats.forEach(function(c,i){
+      if (i % every) return;
+      var cx = ml + band*i + band/2;
+      out.push('<text x="'+cx+'" y="'+(mt+ph+14)+'" text-anchor="'+(n>8?'end':'middle')+'" font-size="10" fill="#6B7280"'
+        + (n>8 ? ' transform="rotate(-28 '+cx+' '+(mt+ph+14)+')"' : '') + '>' + esc(String(c).slice(0,14)) + '</text>');
+    });
+    if (d.type === "Line" || d.type === "Area") {
+      series.forEach(function(s,si){
+        var pts = (s.values||[]).map(function(v,i){ return (ml+band*i+band/2).toFixed(1)+","+y(v).toFixed(1); }).join(" ");
+        if (d.type === "Area") {
+          out.push('<polygon points="'+ml+','+(mt+ph)+' '+pts+' '+(ml+band*(n-1)+band/2)+','+(mt+ph)+'" fill="'+s.color+'" opacity=".22"/>');
+        }
+        out.push('<polyline points="'+pts+'" fill="none" stroke="'+s.color+'" stroke-width="2" stroke-linejoin="round"/>');
+        (s.values||[]).forEach(function(v,i){ if(n<=28) out.push('<circle cx="'+(ml+band*i+band/2)+'" cy="'+y(v)+'" r="2.2" fill="'+s.color+'"/>'); });
+      });
+    } else if (d.type === "Donut") {
+      var total = 0; cats.forEach(function(c,i){ total += (series[0]&&series[0].values[i])||0; });
+      var cx0=W/2-30, cy0=mt+ph/2, R=Math.min(ph/2-6, 90), r=R*0.55, a0=-Math.PI/2;
+      cats.forEach(function(c,i){
+        var v=(series[0]&&series[0].values[i])||0, a1=a0+(v/(total||1))*Math.PI*2;
+        var x0=cx0+R*Math.cos(a0), y0=cy0+R*Math.sin(a0), x1=cx0+R*Math.cos(a1), y1=cy0+R*Math.sin(a1);
+        var x2=cx0+r*Math.cos(a1), y2=cy0+r*Math.sin(a1), x3=cx0+r*Math.cos(a0), y3=cy0+r*Math.sin(a0);
+        var big=(a1-a0)>Math.PI?1:0;
+        out.push('<path d="M'+x0+','+y0+' A'+R+','+R+' 0 '+big+' 1 '+x1+','+y1+' L'+x2+','+y2+' A'+r+','+r+' 0 '+big+' 0 '+x3+','+y3+' Z" fill="'+PALETTE[i%PALETTE.length]+'"/>');
+        a0=a1;
+      });
+    } else {
+      // bar (grouped/single)
+      var ns = Math.max(1, series.length);
+      series.forEach(function(s,si){
+        cats.forEach(function(c,i){
+          var v = (s.values||[])[i] || 0;
+          var bw = Math.min(28, band*0.72/ns);
+          var x = ml + band*i + band/2 - (ns*bw)/2 + si*bw;
+          var yy = y(v);
+          out.push('<rect x="'+x.toFixed(1)+'" y="'+yy.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(0,(mt+ph-yy)).toFixed(1)+'" fill="'+s.color+'" rx="1"/>');
+        });
+      });
+    }
+    out.push('</svg>');
+    host.innerHTML = out.join("");
+  }
+
+  /* ---------- legend ---------- */
+  function legendHtml(){
+    var d = (state.rows_raw && state.rows_raw.length) ? computeData() : state.data;
+    if (!d || !d.series || d.series.length<2) return '';
+    var items = d.series.map(function(s,i){
+      return '<div class="li'+(hidden.indexOf(s.name)>=0?' off':'')+'" data-leg="'+esc(s.name)+'">'
+        + '<span class="sw" style="background:'+s.color+'"></span>'+esc(s.name)+'</div>';
+    }).join("");
+    return '<div class="legend"><div class="lt">'+esc(d.colorTitle||"Warna")+'</div>'+items+'</div>';
   }
 
   /* ---------- render ---------- */
-  function zoneHtml(k, label) {
-    var v = state[k];
-    return '<div class="zone" data-zone="' + k + '">' +
-      '<span class="lbl">' + label + '</span>' +
-      (v ? '<span class="val"><span>' + esc(v) + '</span>' +
-           '<button class="x" title="Kosongkan" data-clear="' + k + '">&#10005;</button></span>'
-         : '<span class="hint">tarik kolom ke sini&hellip;</span>') +
-      '</div>';
+  function pillHtml(p, shelf){
+    var isDim = p.role==="dim";
+    return '<span class="pill '+(isDim?'dim':'mea')+'" draggable="true" data-pill="'+esc(p.name)+'" data-shelf="'+shelf+'">'
+      + '<span class="t">'+esc(p.name)+'</span>'
+      + '<button class="x" data-rm="'+esc(p.name)+'" data-shelf="'+shelf+'">&#10005;</button></span>';
   }
 
-  function render() {
-    if (!cols.length) {
-      document.getElementById("app").innerHTML = '<div class="empty">Muat dataset dulu di halaman Data Source.</div>';
-      setHeight();
-      return;
+  function sideHtml(){
+    var dims = cols.filter(function(c){return c.role==="dim";});
+    var meas = cols.filter(function(c){return c.role!=="dim";});
+    function f(c){
+      var t = c.role==="dim" ? "dim" : "mea";
+      return '<div class="field" draggable="true" data-f="'+esc(c.name)+'" title="Tarik ke Columns / Rows / Marks">'
+        + '<span class="ic '+t+'">'+(t==="dim"?"Abc":"123")+'</span><span class="nm">'+esc(c.name)+'</span></div>';
     }
-    var chips = cols.map(function (c, i) {
-      return '<span class="chip" draggable="true" data-i="' + i + '">' +
-        '<span class="t">' + esc(c.name) + '</span>' +
-        '<span class="d' + (c.num ? ' num' : '') + '">' + (c.num ? '123' : 'Abc') + '</span>' +
-        '<button class="mini' + (state.x === c.name ? ' on' : '') + '" title="Taruh di X" data-set="x" data-i="' + i + '">X</button>' +
-        '<button class="mini' + (state.y === c.name ? ' on' : '') + '" title="Taruh di Y" data-set="y" data-i="' + i + '">Y</button>' +
-        '<button class="mini z' + (state.color === c.name ? ' on' : '') + '" title="Warna" data-set="color" data-i="' + i + '">&#9679;</button>' +
-        '</span>';
+    return '<div class="side"><div class="sidetop"><div class="tab on">Data</div><div class="tab">Analytics</div></div>'
+      + '<div class="sec"><h6>Dimensions</h6>' + (dims.map(f).join("") || '<div class="hint">—</div>') + '</div>'
+      + '<div class="sec"><h6>Measures</h6>' + (meas.map(f).join("") || '<div class="hint">—</div>') + '</div></div>';
+  }
+
+  function shelfHtml(k, label, arr){
+    var pills = arr.map(function(p){ return pillHtml(p, k); }).join("");
+    return '<div class="shelf"><span class="mark">'+label+'</span>'
+      + '<div class="drop' + (arr.length?"":" and") + '" data-shelf-drop="'+k+'">'
+      + (pills || '<span class="ph">tarik field ke sini…</span>') + '</div></div>';
+  }
+
+  function marksHtml(){
+    var m = MARKS.map(function(t){ return '<span class="mbtn'+(state.type===t?' on':'')+'" data-type="'+t+'">'+t+'</span>'; }).join("");
+    var rowsel = '<div class="card"><h6>Marks</h6><div class="marksrow">'+m+'</div></div>';
+    var enc = '<div class="card" style="flex:1"><h6>Aggregation / Color</h6>'
+      + '<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:6px">'
+      + AGG.map(function(a){ return '<span class="mbtn'+(state.agg===a?' on':'')+'" data-agg="'+a+'">'+a+'</span>'; }).join("")
+      + '</div>'
+      + '<div class="dropmin" data-shelf-drop="color">'
+      + (state.color ? pillHtml({name:state.color, role:"dim"}, "color") : '<span class="ph">tarik field dim ke sini untuk warna</span>')
+      + '</div>'
+      + '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">'
+      + GRAIN.map(function(g){ return '<span class="mbtn'+(state.grain===g?' on':'')+'" data-grain="'+g+'">'+g+'</span>'; }).join("")
+      + '</div></div>';
+    return '<div class="mid">'+rowsel+enc+'</div>';
+  }
+
+  function filtersHtml(){
+    var d = (state.rows_raw && state.rows_raw.length) ? computeData() : state.data;
+    if (!d || !d.filters || !d.filters.length) return '';
+    var parts = d.filters.map(function(f){
+      var opts = (f.values||[]).map(function(v){
+        var on = !filters[f.name] || !filters[f.name].length || filters[f.name].indexOf(v)>=0;
+        return '<span class="fchip'+(on?' on':'')+'" data-flt="'+esc(f.name)+'" data-val="'+esc(v)+'">'+esc(v)+'</span>';
+      }).join("");
+      return '<div class="flt"><span class="fl">Filter · '+esc(f.name)+'</span><span class="chips">'+opts+'</span></div>';
     }).join("");
-    document.getElementById("app").innerHTML =
-      '<div class="wrap">' +
-      '<div class="panel"><h5><span class="dot"></span>Kolom (' + cols.length + ')</h5><div class="cols">' + chips + '</div></div>' +
-      '<div class="panel"><h5><span class="dot"></span>Zona &middot; drag &amp; drop</h5><div class="zones">' +
-      ZONES.map(function (z) { return zoneHtml(z[0], z[1]); }).join("") + '</div></div>' +
-      '</div>';
+    return parts;
+  }
+
+  function render(){
+    var app = document.getElementById("app");
+    if (!cols.length){
+      app.innerHTML = '<div style="border:1px solid #E2E4E9;border-radius:3px;padding:18px;color:#6B7280;background:#fff">Muat dataset dulu di halaman Data Source.</div>';
+      setHeight(); return;
+    }
+    var xy0 = currentXY();
+    var title = (state.agg||"Sum") + " of " + (xy0.y||"Count") + (xy0.x ? " by " + xy0.x : "")
+                + (state.color ? " — " + state.color : "");
+    var exp = xy0.x && xy0.y ? 'df.groupby("'+xy0.x+'")["'+xy0.y+'"].'+(AGGJS[state.agg]||"sum")+'()' : '';
+    app.innerHTML =
+      '<div class="ws">' + sideHtml() +
+      '<div class="main">' +
+        '<div class="topbar"><span class="brand"><span class="dot"></span>Tablite</span>'
+        + '<span style="font-size:11px;color:#9CA3AF">· drag field ke Columns / Rows / Marks</span>'
+        + '<span class="spacer"></span>'
+        + '<button class="ghost" data-act="clear">Kosongkan</button></div>'
+        + '<div class="shelves">' + shelfHtml("columns","Columns", state.columns||[]) + shelfHtml("rows","Rows", state.rows||[]) + '</div>'
+        + filtersHtml()
+        + marksHtml()
+        + '<div class="canvas"><div class="conthead"><span class="ttl">'+esc(title)+'</span>'
+        + (exp ? '<span class="sub">'+esc(exp)+'</span>' : '') + '</div>'
+        + '<div class="plot" id="plot"></div>' + legendHtml() + '</div>'
+      + '</div></div>'
+      + '<div class="hint">Tip: tarik field ke <b>Columns</b> (sumbu X) atau <b>Rows</b> (sumbu Y). Klik legenda untuk menyembunyikan seri.</div>';
+
+    renderChart();
     bind();
     setHeight();
   }
 
-  function bind() {
-    /* drag chips */
-    Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (ch) {
-      ch.addEventListener("dragstart", function (e) {
-        var i = ch.getAttribute("data-i");
-        try {
-          e.dataTransfer.setData("text/plain", String(i));
-          e.dataTransfer.setData("text/component-index", String(i));
-          e.dataTransfer.effectAllowed = "copy";
-        } catch (err) {}
-        ch.classList.add("dragging");
-      });
-      ch.addEventListener("dragend", function () { ch.classList.remove("dragging"); });
-    });
+  /* ---------- drag & drop ---------- */
+  function clearOver(){ Array.prototype.forEach.call(document.querySelectorAll(".over,.drag"), function(e){ e.classList.remove("over"); e.classList.remove("drag"); }); }
 
-    /* drop zones */
-    Array.prototype.forEach.call(document.querySelectorAll(".zone"), function (z) {
-      z.addEventListener("dragenter", function (e) { e.preventDefault(); z.classList.add("drag"); });
-      z.addEventListener("dragover", function (e) {
-        e.preventDefault();
-        try { e.dataTransfer.dropEffect = "copy"; } catch (err) {}
-        z.classList.add("drag");
+  function addField(shelf, name){
+    var c = col(name); if (!c) return;
+    if (shelf === "color") { state.color = (state.color === name) ? null : name; push(); render(); return; }
+    var arr = state[shelf] || (state[shelf] = []);
+    if (arr.some(function(p){return p.name===name;})) return;
+    arr.push({name:name, role: c.role==="dim" ? "dim" : "mea"});
+    push(); render();
+  }
+
+  function bind(){
+    Array.prototype.forEach.call(document.querySelectorAll(".field"), function(f){
+      f.addEventListener("dragstart", function(e){
+        e.dataTransfer.setData("text/plain", "F:"+f.getAttribute("data-f"));
+        e.dataTransfer.effectAllowed = "copy";
+        f.classList.add("drag");
       });
-      z.addEventListener("dragleave", function (e) {
-        if (!z.contains(e.relatedTarget)) z.classList.remove("drag");
+      f.addEventListener("dragend", clearOver);
+      f.addEventListener("dblclick", function(){ addField("columns", f.getAttribute("data-f")); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".pill"), function(p){
+      p.addEventListener("dragstart", function(e){
+        e.dataTransfer.setData("text/plain", "P:"+p.getAttribute("data-pill")+"@"+p.getAttribute("data-shelf"));
+        e.dataTransfer.effectAllowed = "move";
       });
-      z.addEventListener("drop", function (e) {
-        e.preventDefault();
-        z.classList.remove("drag");
-        var raw = "";
-        try {
-          raw = e.dataTransfer.getData("text/plain") || e.dataTransfer.getData("text/component-index");
-        } catch (err) {}
-        var idx = parseInt(raw, 10);
-        if (isNaN(idx) || !cols[idx]) return;
-        state[z.getAttribute("data-zone")] = cols[idx].name;
-        push();
-        render();
+      p.addEventListener("dragend", clearOver);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-shelf-drop]"), function(z){
+      z.addEventListener("dragenter", function(e){ e.preventDefault(); z.classList.add("over"); });
+      z.addEventListener("dragover", function(e){ e.preventDefault(); try{ e.dataTransfer.dropEffect="copy"; }catch(_){} z.classList.add("over"); });
+      z.addEventListener("dragleave", function(e){ if(!z.contains(e.relatedTarget)) z.classList.remove("over"); });
+      z.addEventListener("drop", function(e){
+        e.preventDefault(); clearOver();
+        var raw = ""; try{ raw = e.dataTransfer.getData("text/plain")||""; }catch(_){}
+        if (!raw) return;
+        var target = z.getAttribute("data-shelf-drop");
+        if (raw.indexOf("F:")===0) { addField(target, raw.slice(2)); return; }
+        if (raw.indexOf("P:")===0) {
+          var body = raw.slice(2), at = body.lastIndexOf("@");
+          var nm = body.slice(0, at), src = body.slice(at+1);
+          if (src === target) return;
+          // remove from source, add to target
+          if (src==="color") state.color = null;
+          else { state[src] = (state[src]||[]).filter(function(p){return p.name!==nm;}); }
+          addField(target, nm);
+        }
       });
     });
-
-    /* fallback klik: tombol X / Y / warna pada chip */
-    Array.prototype.forEach.call(document.querySelectorAll(".mini"), function (b) {
-      b.addEventListener("click", function (e) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-rm]"), function(b){
+      b.addEventListener("click", function(e){
         e.stopPropagation();
-        var c = cols[parseInt(b.getAttribute("data-i"), 10)];
-        var k = b.getAttribute("data-set");
-        if (!c) return;
-        state[k] = (state[k] === c.name) ? null : c.name;
-        push();
-        render();
+        var nm = b.getAttribute("data-rm"), sh = b.getAttribute("data-shelf");
+        if (sh==="color") state.color = null;
+        else state[sh] = (state[sh]||[]).filter(function(p){return p.name!==nm;});
+        push(); render();
       });
     });
-
-    /* clear per zona */
-    Array.prototype.forEach.call(document.querySelectorAll("[data-clear]"), function (b) {
-      b.addEventListener("click", function (e) {
-        e.stopPropagation();
-        state[b.getAttribute("data-clear")] = null;
-        push();
-        render();
+    Array.prototype.forEach.call(document.querySelectorAll("[data-type]"), function(b){
+      b.addEventListener("click", function(){ state.type = b.getAttribute("data-type"); push(); render(); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-agg]"), function(b){
+      b.addEventListener("click", function(){ state.agg = b.getAttribute("data-agg"); push(); render(); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-grain]"), function(b){
+      b.addEventListener("click", function(){ state.grain = b.getAttribute("data-grain"); push(); render(); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-act='clear']"), function(b){
+      b.addEventListener("click", function(){ state.columns=[]; state.rows=[]; state.color=null; filters={}; hidden=[]; push(); render(); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-leg]"), function(l){
+      l.addEventListener("click", function(){
+        var nm = l.getAttribute("data-leg");
+        var i = hidden.indexOf(nm); if (i>=0) hidden.splice(i,1); else hidden.push(nm);
+        push(); render();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-flt]"), function(c){
+      c.addEventListener("click", function(){
+        var nm = c.getAttribute("data-flt"), v = c.getAttribute("data-val");
+        filters[nm] = filters[nm] || [];
+        if (filters[nm].indexOf(v)>=0) filters[nm] = filters[nm].filter(function(x){return x!==v;});
+        else filters[nm].push(v);
+        if (!filters[nm].length) delete filters[nm];
+        push(); render();
       });
     });
   }
 
-  /* ---------- handshake dengan Streamlit ---------- */
-  window.addEventListener("message", function (ev) {
-    var d = ev.data;
-    if (!d || !d.type) return;
+  /* ---------- handshake Streamlit ---------- */
+  window.addEventListener("message", function(ev){
+    var d = ev.data; if (!d || !d.type) return;
     if (d.type === "streamlit:render") {
-      var a = (d.args || {});
-      var newVer = (a.ver === undefined) ? null : a.ver;
-      if (newVer !== ver || !document.getElementById("app").innerHTML) {
-        ver = newVer;
+      var a = d.args || {};
+      var nv = (a.ver === undefined) ? null : a.ver;
+      if (nv !== ver || !document.getElementById("app").innerHTML) {
+        ver = nv;
         cols = a.cols || [];
-        state = Object.assign({}, a.initial || {});
+        // a.initial = {columns:[], rows:[], color, type, agg, grain, data:{...}, filters:[], title, expr}
+        state = Object.assign({columns:[], rows:[], type:"Bar", agg:"Sum", grain:"Month", color:null}, a.initial || {});
+        filters = {}; hidden = [];
         render();
-      } else {
-        setHeight();
-      }
+      } else { setHeight(); }
     }
   });
 
-  window.addEventListener("resize", setHeight);
-  setReady();
-  setHeight();
+  window.addEventListener("resize", function(){ renderChart(); setHeight(); });
+  setReady(); setHeight();
 })();
 </script>
 </body>
