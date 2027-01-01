@@ -70,3 +70,12 @@ Lihat `docs/features_checklist.md`:
 - Instalasi REA: `C:\Users\Admin\AppData\Roaming\npm\node_modules\rea-agents`
   (dijalankan via `node ... rea.mjs mcp`, terdaftar di config goose).
 - Log instalasi: `tableau_install.log`, `pip_install.log`, `streamlit_test.log`.
+
+
+## 18. 2027-01-01 23:25 - Chart Builder jadi workspace ala Tableau
+
+- Panel Data (Dimensions Abc / Measures 123), shelf Columns & Rows dengan pill drag & drop, panel Filters (chip toggle), Marks card (Bar/Line/Area/Donut/Treemap/Heatmap/Scatter/Box/Histogram), Aggregation (Sum/Average/Count/Min/Max), grain tanggal (Month/Year/Quarter/Week/Day), zona Color + legend klik-toggle seri.
+- Agregasi dihitung di klien JS dari rows_raw + meta (maks 1200 baris sampel) sehingga chart berubah instan saat pill di-drag; judul & legend ikut update.
+- Default chart: dimensi kardinalitas 3-12 di Columns + measure pertama di Rows (mis. "Sum of Sales by Segment").
+- Push ke origin main (commit 69b17ef) untuk memicu redeploy Streamlit Cloud; demo publik sementara via Cloudflare quick tunnel ke http://127.0.0.1:8511.
+- REA: observasi Tableau Public (5 tab dashboard, toolbar viz, QueryBox tanggal, payload bootstrapSession 4.5MB) dicatat di tableau_analysis.
